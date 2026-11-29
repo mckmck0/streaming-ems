@@ -1,7 +1,7 @@
 """Net-billing: cohort and price basis, export valuation, RCEm entries and the synthetic proxy.
 
 RES act (consolidated Dz.U. 2026 poz. 68): art. 4b ust. 1-2a (cohorts and the one-way switch),
-ust. 2 pkt 2 (negative prices count as 0; assumes the clause of ust. 12 was accepted), ust. 6-7
+ust. 2 pkt 2 (negative prices count as 0; assumes no site refused the clause of ust. 12), ust. 6-7
 (RCEm), art. 4c (deposit), art. 4 ust. 11-11a (refund cap). Details and sources: 12-domain-model.
 """
 
