@@ -66,6 +66,11 @@ flowchart LR
 
 ### Time and ordering model (ADR 0017)
 
+The model applies the event-time model of stream processing (Akidau et al., "The Dataflow Model", 2015) to
+each household rather than to the whole pipeline. It uses event time, not processing time, and watermarks
+mark progress. The allowed lateness of ADR 0018 is the one described in *Streaming Systems* (2018), ch. 2.
+Full references are in [README.md](README.md#references).
+
 **Terms**
 - `t` is the UTC quarter-hour index and `s_t` its start. `available_at` comes from `ems.contracts.availability`.
 - A household has four input **streams**: production, consumption, the prices of its market (through `Tariff`)
@@ -110,7 +115,9 @@ unscheduled forecast run) becomes visible at the watermark, so no step that may 
 A step uses the newest version visible at its start, for the decision and for settlement alike.
 
 **Late and missing measurements.** `L` (default 8 quarter-hours, the generator's `late_max`) is counted in
-positions of the record's own stream, so the outcome does not depend on the other streams.
+positions of the record's own stream, so the outcome does not depend on the other streams. Both horizons, `L`
+and `2L`, are therefore measured in event time, never in processing time (allowed lateness, *Streaming
+Systems* ch. 2).
 
 | Case | What happens |
 |---|---|
