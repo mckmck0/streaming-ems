@@ -11,13 +11,13 @@ Exactly-once settlement under failures; hundreds of households. Research framing
 **Scope layers** (brief §3): the core (many strategies on one stream, closed feedback loop, entity decomposition
 with durable timers, fleet scale), one research contribution (OPEN: which strategies), and zero or one extra.
 
-### Status of every piece (2026-11-21)
+### Status of every piece (2026-11-30)
 
 | Piece | Status |
 |---|---|
 | Claude Code harness (`CLAUDE.md`, `.claude/`) | Built |
 | Canonical docs | 00, 01, 02 (runtime, ingress and the actor handlers), 05, 06, 07, 08, 09, 10, 11, 12, 13 written; 03–04 land with the strategy stages |
-| ADRs | 0010–0015 accepted (spec 001), 0016 (spec 005), 0017 (time and ordering), 0018–0019 (spec 011); 0001–0009 are candidates from the brief, not yet written |
+| ADRs | 0010–0015 accepted (spec 001), 0016 (spec 005), 0017 (time and ordering), 0018–0019 (spec 011), 0020–0022 (spec 012); 0001–0009 are candidates from the brief, not yet written |
 | Data pipeline core (spec 001: Kafka stack, contracts v1, `ems-gen`, synthetic household) | Built |
 | Live data, record and replay, hybrid mode (spec 002) | Built |
 | Scale, background batteries, faults, stats, benchmark (spec 003) | Built |
@@ -30,7 +30,8 @@ with durable timers, fleet scale), one research contribution (OPEN: which strate
 | Time and ordering model, actor skeleton design (stage 1: ADR 0017, `01-architecture.md`) | Built in stage 3 |
 | Restate environment and Kafka into a Virtual Object: Restate 1.8.1-hotfix.2, the Kafka ingress integration, `make register`/`dev`, e2e and fault tiers, coverage, CI, a probe object, the spike reproduced (stage 2, spec 010) | Built |
 | Actor skeleton: the assembler, Household, Tariff, Weather, NoBattery, SelfConsumption, Ems, Battery, Meter; corrections of late readings; run configuration (stage 3, spec 011) | Built |
-| Clocks and systems experiments, strategies, Selector (stages 4–6) | Not built; briefs in `01-architecture.md` |
+| Clocks and systems experiments: the live deadline clock, strategy changes at run time, the experiment runner (`make exp`), the timing log and the export; laptop validation runs (stage 4, spec 012) | Built |
+| Strategies and forecasts, Selector (stages 5–6) | Not built; briefs in `01-architecture.md` |
 | `frontend/` | Reserved, out of scope |
 
 ### Decisions so far (not yet in an ADR)
@@ -213,6 +214,7 @@ Started only when every mandatory piece above is implemented, tested, validated 
 |---|---|
 | Helm deployment | Umbrella chart on kind (multi-node Restate); one Kafka broker |
 | LLM-based strategy | CLM-8B (needs a GPU), compared against the mandatory strategies |
+| Restate elasticity experiment | Add a Restate node during a run, then remove one: report the pause by phase for the partitions that move, and check that state still equals the offline twin. The counterpart of the state-migration experiments of Styx (§9.5, `README.md` references); Restate moves whole partitions and never re-keys (Restate facts in `01-architecture.md`). Only if the evaluation runs on a multi-node Restate anyway (OPEN below); the cluster is provisioned for its largest size, with snapshotting on |
 
 ## Prerequisites
 
@@ -224,6 +226,8 @@ Started only when every mandatory piece above is implemented, tested, validated 
   was settled by spec 010: GitHub Actions.)
 - OPEN (spec 012): where the evaluation runs. Spec 006 put scale experiments on Docker Compose; the evaluation is
   now planned in a cluster at growing scale. Decide before the evaluation, with the runner's compose-specific
-  operations (`ems.experiments.ops.StackOps`) replaced by a cluster backend if needed.
+  operations (`ems.experiments.ops.StackOps`) replaced by a cluster backend if needed. A multi-node Restate fixes
+  its partition count when it is provisioned (Restate facts in `01-architecture.md`), so size it for the largest
+  cluster of the evaluation.
 - OPEN only for the optional specs: GPU availability (LLM strategy); single-node Kafka on Kubernetes (Strimzi vs
   Redpanda) and Restate Operator vs plain Deployments (Helm).
