@@ -66,6 +66,11 @@ flowchart LR
 
 ### Time and ordering model (ADR 0017)
 
+The model applies the event-time model of stream processing (Akidau et al., "The Dataflow Model", 2015) to
+each household rather than to the whole pipeline. It uses event time, not processing time, and watermarks
+mark progress. The allowed lateness of ADR 0018 is the one described in *Streaming Systems* (2018), ch. 2.
+Full references are in [README.md](README.md#references).
+
 **Terms**
 - `t` is the UTC quarter-hour index and `s_t` its start. `available_at` comes from `ems.contracts.availability`.
 - A household has four input **streams**: production, consumption, the prices of its market (through `Tariff`)
@@ -110,7 +115,9 @@ unscheduled forecast run) becomes visible at the watermark, so no step that may 
 A step uses the newest version visible at its start, for the decision and for settlement alike.
 
 **Late and missing measurements.** `L` (default 8 quarter-hours, the generator's `late_max`) is counted in
-positions of the record's own stream, so the outcome does not depend on the other streams.
+positions of the record's own stream, so the outcome does not depend on the other streams. Both horizons, `L`
+and `2L`, are therefore measured in event time, never in processing time (allowed lateness, *Streaming
+Systems* ch. 2).
 
 | Case | What happens |
 |---|---|
@@ -264,6 +271,7 @@ confirms the behaviour on the pinned versions (`05-deploy-and-infra.md`).
 | A retried handler whose commands differ from its journal (operation order, state keys, call payloads) fails with RT0016, "journal mismatch" | 2026-11-20, <https://docs.restate.dev/references/errors>, <https://docs.restate.dev/services/versioning> |
 | Removing a service means removing its deployment; adding handlers is allowed, removing or renaming them needs `breaking`. `POST /deployments` with `force: true` overrides the deployment at the same URI and implies `breaking`; `DELETE /deployments/{id}` exists only as a forced, asynchronous delete; `GET /services/{service}/handlers/{handler}` answers 404 for a missing handler | 2026-11-20, <https://docs.restate.dev/services/versioning>, <https://docs.restate.dev/admin-api/deployment/register-deployment> and the sibling admin-API pages (the reference shows API version 1.7.14). Confirmed on 1.8.1-hotfix.2 on 2026-11-21: the handler lookup answers 404 and 200; a `force: true` registration at the same URI keeps the deployment id and replaces its whole service set (`Probe` and the state-cost objects were no longer listed) |
 | Delayed sends are durable; a sleep in an exclusive handler blocks its key; state is sent with every invocation unless lazy state is enabled | 2026-10-30, <https://docs.restate.dev/develop/python/durable-timers>, <https://docs.restate.dev/develop/python/state> |
+| The number of partitions is fixed when a cluster is provisioned (`default-num-partitions`, default 24): "there is no online resharding yet", so raising it means a new cluster. Keys hash to partitions, and partitions, not keys, move between nodes. A node that joins picks up partition leaders and followers without operator action; a new partition processor loads the latest snapshot from the object store and replays the log after it, and the docs require snapshotting for added nodes to be fully used. Log storage moves only as log segments are reconfigured. Stale leaders and handler attempts are fenced by epochs | 2026-11-30, <https://docs.restate.dev/server/clusters>, <https://docs.restate.dev/references/architecture>; not checked on the pinned server |
 
 Confirmed on the pinned versions in stage 2 (spec 010; Restate 1.8.1-hotfix.2, integration 0.1.1, `restate-sdk`
 1.5.2), with the test or result that shows it:
@@ -435,6 +443,15 @@ as it was handed over:
   payload travels with the update, or the household reports its released step). Also: whether `Ems` can still
   evaluate a policy with plans in process; the price rules, the MPC and its oracle, the forecasters and their
   persistence baseline.
+- **This stage also decides** whether each forecaster and the MPC solver are deterministic. A MILP solve with a
+  time limit or several threads, and inference on a GPU, can give different results on the same input.
+  - Made deterministic (one thread, no time limit, pinned versions), the offline twin recomputes the result and
+    the bit-exact check (P6) covers it.
+  - Left non-deterministic, it runs in `ctx.run` (P5): the actors stay exactly-once, but the twin must read the
+    recorded result as an input, so the check covers only what follows it. The result must then be kept in
+    state or exported, because experiments run at journal retention `0s`.
+  - This is the trade-off of Styx §7.5 ([README.md](README.md#references)): a replay is deterministic only if
+    every non-deterministic input is logged.
 - **VERIFY item it owns:** V6, if runs are read through a shared handler.
 - **Docs it writes:** `03-subsystem-strategies-and-evaluation.md`, `04-subsystem-forecasting-and-optimization.md`,
   the stage 6 brief.
@@ -480,8 +497,13 @@ VERIFY on the pinned versions (stage in brackets):
   without a visible price, an unknown forecast model (ADR 0018); how the actors obtain a run's parameters
   (ADR 0019); the split of `reference.quarter` (`12-domain-model.md`); the internal messages (`08-contracts.md`).
 - OPEN (stage 5): how forecast payloads reach a policy and how long they are kept.
+- OPEN (stage 5): whether the forecasters and the MPC solver are made deterministic or recorded with `ctx.run`
+  (stage 5 brief).
 - OPEN: delivering a newly published RCEm to running actors in live mode. It needs a new event, which is wire
   contract (ADR 0016); no stage owns it yet.
-- OPEN: exact replay of a live run needs a per-step record of what was visible (risk A4).
+- OPEN: exact replay of a live run needs a per-step record of what was visible (risk A4). Fix hint, after Styx
+  §7.5 ([README.md](README.md#references)): log the non-deterministic input, here the clock step of each deadline
+  firing with the position of every input stream when it fired, so the twin applies the firing at the same point.
+  No stage owns it yet.
 - `03`–`04` (strategies and evaluation, forecasting and optimisation) are written with the stages that build
   them; `02` has the actor handlers since stage 3.

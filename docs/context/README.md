@@ -55,6 +55,23 @@ decisions, and these docs must agree with them. Real contradictions are raised, 
 - Helm: <https://helm.sh/docs/>; kind: <https://kind.sigs.k8s.io/>; Apache Kafka: <https://kafka.apache.org/documentation/>
 - FLIP-569 (StateFun sunset): <https://cwiki.apache.org/confluence/display/FLINK/FLIP-569:+Sunset+the+Stateful+Functions+(StateFun)+Sub-project>
 - Dapr actors: <https://docs.dapr.io/developing-applications/building-blocks/actors/>
+- Stream processing, behind the time and ordering model of `01-architecture.md` (ADRs 0017 and 0018):
+  - Akidau T. et al., "The Dataflow Model: A Practical Approach to Balancing Correctness, Latency, and Cost in
+    Massive-Scale, Unbounded, Out-of-Order Data Processing", PVLDB 8(12), 2015, pp. 1792–1803,
+    <https://doi.org/10.14778/2824032.2824076>. It covers event time versus processing time, windows,
+    watermarks, triggers and accumulation.
+  - Akidau T., Chernyak S., Lax R., *Streaming Systems: The What, Where, When, and How of Large-Scale Data
+    Processing*, O'Reilly, 2018, ISBN 978-1-491-98387-4. Ch. 2 covers allowed lateness and how its horizon is
+    measured (the `2L` horizon); ch. 3 covers watermarks.
+  - Apache Flink, windows and allowed lateness:
+    <https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/operators/windows/>
+- Fault tolerance and state migration in stateful dataflows, behind risk A4's fix hint, the stage 5 determinism
+  question (`01-architecture.md`) and the optional elasticity experiment (`00-overview.md`):
+  - Psarakis K., Christodoulou G., Siachamis G., Fragkoulis M., Katsifodimos A., "State Migration in Styx:
+    Towards Serverless Transactional Functions", The VLDB Journal 35(4), article 31, 2026,
+    <https://doi.org/10.1007/s00778-026-00971-x> (open access, CC BY 4.0). §7 covers recovery from snapshots by
+    deterministic replay of a Kafka input, exactly-once output, and logging non-deterministic inputs (§7.5);
+    §8 and §9.5 compare stop-and-restart with online state migration.
 - Forecasting: Chronos-2 <https://arxiv.org/abs/2510.15821>; Tan et al. (NeurIPS 2024) <https://arxiv.org/abs/2406.16964>;
   epftoolbox <https://github.com/jeslago/epftoolbox>; pvlib <https://pvlib-python.readthedocs.io>
 - Data: ENTSO-E Transparency Platform <https://transparency.entsoe.eu>; Open-Meteo <https://open-meteo.com>;
