@@ -104,11 +104,9 @@ def _deadlines(env: stack.StackEnv, key: str, status: str | None = None) -> list
         f"AND target_service_key = '{key}'"
     )
     if status is not None:
-        where += f" AND status = '{status}'"
-    # Restate 1.8.1 fills `scheduled_start_at` only when `scheduled_at` is selected with it (seen
-    # on the pinned server: selected alone, or with other columns, it comes back null).
+        where += f" AND effective_status = '{status}'"
     return env.restate.query(
-        "SELECT id, status, scheduled_at, scheduled_start_at, completion_result, last_failure, "
+        "SELECT id, effective_status, completed, scheduled_start_at, last_failure, "
         f"last_failure_error_code, retry_count FROM sys_invocation WHERE {where}"
     )
 
@@ -217,10 +215,10 @@ def test_ac_012_10_pending_deadline_fires_after_an_sdk_kill(
     assert fired.join.next == m, (fired.join.next, m)
     _assert_one_pending(stack_env, run_id, key, p)
     rows = _deadlines(stack_env, key)
-    assert [r for r in rows if r["status"] == "completed"], rows
+    assert [r for r in rows if r["completed"]], rows
     assert stack_env.restate.failures(run_id, strict=False) == []
     everything = stack_env.restate.query(
-        "SELECT id, target_service_name, target_handler_name, status, last_failure, "
+        "SELECT id, target_service_name, target_handler_name, effective_status, last_failure, "
         "last_failure_error_code FROM sys_invocation "
         f"WHERE starts_with(target_service_key, '{run_id}:')"
     )

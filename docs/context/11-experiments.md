@@ -286,7 +286,13 @@ and the calls waiting on it are retried after 500 ms.
 - Not shown: the hanging connection itself. 5,834 new connections from a container to the host in 45 s were all fast. At
   these speeds almost every step follows an idle gap above 5 s, so the gap alone proves nothing, and 6 of 23 late groups
   did not follow one.
-- To confirm (stage 4b): the same run with the old and the new settings, keeping Restate's log.
+- To confirm (stage 4b): the same run with the old and the new settings, keeping Restate's log. Both on Restate 1.8.2:
+  it limits a connection to 16 invocations and replaces it after 5 minutes, so the recorded sweep is not comparable.
+
+**Versions.** Every result above that used Restate ran on 1.8.1-hotfix.2 and `restate-sdk` 1.5.2 (the spike's SDK
+service: 1.0.5). Since 2026-12-22 the pins are 1.8.2 and 1.6.0. Energy results do not depend on them (the state
+equals the offline twin), but timings do: do not put old and new timings in one table or figure. Each manifest names
+its versions.
 
 ## What to build
 

@@ -5,7 +5,7 @@ paths:
 
 # Actor adapters (`src/ems/actors/`)
 
-Actors are thin Restate Virtual Objects (`restate-sdk` 1.5.2, served by hypercorn) over the domain core. The
+Actors are thin Restate Virtual Objects (`restate-sdk` 1.6.0, served by hypercorn) over the domain core. The
 actors, their edges and the time and ordering model are in `docs/context/01-architecture.md` (ADR 0017); the
 runtime, registration and Kafka ingress in `docs/context/02-subsystem-actors.md`. Before changing a handler,
 message, timer or state ownership, invoke the `ems-actor-contract` skill and update

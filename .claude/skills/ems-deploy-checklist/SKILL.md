@@ -33,7 +33,7 @@ the data-pipeline spec 001 (Kafka) and the dev-environment spec (Restate); the H
 
 ## Compose (`infra/docker-compose.yml`)
 
-- Restate image pinned by a dated tag and digest (`restatedev/restate:1.8.1-hotfix.2-20261102@sha256:…`);
+- Restate image pinned by a dated tag and digest (`restatedev/restate:1.8.2-20261221@sha256:…`);
   healthcheck on the admin `/health` and the ingress `/restate/health`; host ports bound to `127.0.0.1`;
   `extra_hosts: ["host.docker.internal:host-gateway"]` so the container reaches the SDK service on the host
   (Linux engines need it); the named volume `restate-data` with the fixed node name `restate-1`, so state

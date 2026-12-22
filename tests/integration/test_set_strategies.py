@@ -90,7 +90,7 @@ def test_ac_012_12_one_change_per_key_and_a_refusal_for_the_same_t(
     assert h.join.next == p.first_step  # nothing else changed
 
     rows = stack_env.restate.query(
-        "SELECT id, idempotency_key, status FROM sys_invocation "
+        "SELECT id, idempotency_key, effective_status FROM sys_invocation "
         "WHERE target_service_name = 'Household' AND target_handler_name = 'set_strategies' "
         f"AND target_service_key = '{key}'"
     )

@@ -36,7 +36,7 @@ dev = [
 # Restate SDK service (spec 010). Exact pins: the service protocol and the HTTP/2 serving depend on them.
 actors = [
     "hypercorn==0.18.0",
-    "restate-sdk==1.5.2",
+    "restate-sdk==1.6.0",
 ]
 # Data generator (spec 001+). faker is pinned exactly because its locale data feeds a golden catalog test.
 ingest = [

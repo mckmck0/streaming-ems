@@ -53,7 +53,7 @@ scope (risk K9), so there is no multi-broker profile; the fault experiments targ
 | `kafka-init` | `ems-gen:local` (built from `infra/ems-gen.Dockerfile`) | `ems-gen topics ensure`; one-shot |
 | `kafka-ui` | `ghcr.io/kafbat/kafka-ui:v1.5.0@sha256:7cda86a33344160309fdb65146332e4da65db81a945614f2fe32e210803f6fd1` (2026-04-20) | read-only, host `127.0.0.1:8088`; `mem_limit` 512 MB (peak 405 MiB; spec 012: every long-running service has a limit) |
 | `ems-gen` (profile `gen`) | `ems-gen:local` | realtime generator |
-| `restate` (spec 010) | `restatedev/restate:1.8.1-hotfix.2-20261102@sha256:e3a11e7c694cfe0c134eca1652992c068bef0bcba3caeec9d2a3b3bc50daa62e` | one node `restate-1`, cluster `ems`, memory pools RocksDB 512 MiB, invoker 512 MiB, query engine 384 MiB, Bifrost record cache 128 MiB (spec 012), journal retention `${EMS_RESTATE_JOURNAL_RETENTION:-1d}`, volume `restate-data`; ingress `127.0.0.1:8080`, admin `127.0.0.1:9070`; healthy when admin `/health` and ingress `/restate/health` answer; `mem_limit` 2 GB (peak 1,556 MiB) |
+| `restate` (spec 010) | `restatedev/restate:1.8.2-20261221@sha256:e36a85cb39cd009da34614ed548fc1047b990e1dbb62ad8fe6dfb81858c9f458` | one node `restate-1`, cluster `ems`, memory pools RocksDB 512 MiB, invoker 512 MiB, query engine 384 MiB, Bifrost record cache 128 MiB (spec 012), journal retention `${EMS_RESTATE_JOURNAL_RETENTION:-1d}`, volume `restate-data`; ingress `127.0.0.1:8080`, admin `127.0.0.1:9070`; healthy when admin `/health` and ingress `/restate/health` answer; `mem_limit` 2 GB (peak 1,556 MiB) |
 | `ingress-meters`, `ingress-forecasts`, `ingress-prices` (profile `ingress`, spec 010) | `ghcr.io/restatedev/ingress-integration-kafka:0.1.1-20261109@sha256:20704c886ee4dcc4046bab1743dc424bb08b2317ce1bc6da55ce738345ce01b1` | linux/amd64 only (emulated on Apple Silicon); started by `make register`, removed by `make down`; `restart: unless-stopped`; `-Xmx256m`, `mem_limit` 768 MB (peaks 475, 558 and 288 MiB); healthcheck bash `/dev/tcp` on the metrics port 9464; no host port |
 
 Generator image bases: `python:3.13.15-slim-trixie@sha256:7c61056e61ac89e852de05f3dc6fa51a6dd2181797bceed46aa725dd7cb2cd3b`
@@ -103,23 +103,32 @@ peaks are from `experiments/results/ingress-skew-20261116T081120Z`, an unpaced b
 | demandlib | 0.2.2 | 2025-04-09 | pypi.org/project/demandlib |
 | holidays | 0.105 | 2026-09-21 | pypi.org/project/holidays |
 | httpx / tenacity / lxml / respx (spec 002) | 0.28.1 / 9.1.4 / 6.1.3 / 0.23.1 | 2024-12-06 / 2026-02-07 / 2026-09-02 / 2026-04-08 | pypi.org |
-| restate-server (spec 010; verified 2026-11-15) | 1.8.1-hotfix.2, the newest release (`restatedev/restate:1.8.1-hotfix.2-20261102`, index digest `sha256:e3a11e7c694cfe0c134eca1652992c068bef0bcba3caeec9d2a3b3bc50daa62e`, arm64 and amd64) | 2026-11-02 12:58 UTC | github.com/restatedev/restate/releases, Docker Hub registry API |
+| restate-server (verified 2026-12-22; 1.8.1-hotfix.2 before) | 1.8.2, the newest release (newest build `restatedev/restate:1.8.2-20261221`, index digest `sha256:e36a85cb39cd009da34614ed548fc1047b990e1dbb62ad8fe6dfb81858c9f458`, arm64 and amd64) | 2026-12-17 00:27 UTC | github.com/restatedev/restate/releases, Docker Hub registry API |
 | Kafka ingress integration (spec 010; verified 2026-11-15) | 0.1.1 (git tag `v0.1.1`, 2026-10-21), newest build `0.1.1-20261109`, digest `sha256:20704c886ee4dcc4046bab1743dc424bb08b2317ce1bc6da55ce738345ce01b1`, linux/amd64 only; bundles `kafka-clients` 4.2.0 | 2026-11-09 | github.com/restatedev/ingress-integration-kafka, ghcr.io registry API |
-| restate-sdk (spec 010) | 1.5.2, exact; no base dependencies | 2026-11-15 | pypi.org/project/restate-sdk |
+| restate-sdk (verified 2026-12-22; 1.5.2 before) | 1.6.0, exact; no base dependencies | 2026-12-09 | pypi.org/project/restate-sdk |
 | hypercorn (spec 010) | 0.18.0, exact | 2025-11-08 | pypi.org/project/hypercorn |
 | coverage / pytest-cov (spec 010) | 7.17.3 / 7.1.0 | 2026-11-12 / 2026-03-21 | pypi.org |
 | uv in CI / setup-uv / checkout / runner (spec 010) | 0.13.8 / v10.3.3 / v7.0.1 / `macos-26` (arm64) | 2026-11-12 / 2026-10-28 / 2026-07-20 / GA | GitHub API, actions/runner-images |
 
 ### Restate (decided 2026-11-14, pinned in spec 010)
 
-- Restate 1.8.1-hotfix.2 replaces the 1.7.13 named earlier: the Kafka ingress integration needs 1.8.1 or later,
-  and Restate's in-server Kafka subscriptions are not used (`00-overview.md`, K6).
-- The hotfix has no release notes and is not marked Latest. Its 26 commits over 1.8.1 (GitHub compare API,
-  read 2026-11-14) are CI changes, dependency bumps for security advisories, a CLI change and one opt-in VQueues
-  option that removes orphaned active markers (risk A5). The default configuration restarted cleanly after
-  `kill -9` without that option (V10 in 01).
-- Restate re-pushes its release lines weekly with OS updates (`1.8.1-20261109` is `latest`), but not the hotfix,
-  so the hotfix's only image is `1.8.1-hotfix.2-20261102`; pins use a dated tag plus digest.
+- Restate 1.8.2 since 2026-12-22; 1.8.1-hotfix.2 from 2026-11-15 until then. The Kafka ingress integration needs
+  1.8.1 or later, and Restate's in-server Kafka subscriptions are not used (`00-overview.md`, K6).
+- What 1.8.2 changes for us (release notes, <https://github.com/restatedev/restate/blob/v1.8.2/release-notes/v1.8.2.md>):
+  - at most 16 invocations per HTTP/2 connection to the SDK service (was 128), and each connection is replaced after
+    5 minutes plus up to 10 %. Both defaults are kept. They bear on risk K16;
+  - `status` and `completion_result` in `sys_invocation` are deprecated for `stage`, `effective_status` and
+    `completed`. Our queries use the new columns. `backlog` results of `make measure` therefore count by
+    `effective_status` (`new` was `pending`);
+  - a partition leader keeps at most 500 commands in flight, and an idle invocation can be suspended when others wait
+    for a slot. We set no limit on concurrent invocations;
+  - the image's `restate` CLI no longer reads `.env` files, which nothing here relied on.
+- Upgrading from 1.8.1 needs no data migration: a volume written by the hotfix started on 1.8.2 with its state
+  readable (2026-12-22). No option that blocks a rollback is on. On 1.8.2 with `restate-sdk` 1.6.0 the integration (35
+  tests), e2e (7) and fault (6) tiers pass, the bit-exact checks included.
+- `restate-sdk` 1.6.0 changes sessions, agents and a preview option (`explicit_recovery`, removed) that we do not use.
+  It also tells Restate what a waiting handler waits for, so Restate may suspend it.
+- Restate re-pushes its release lines weekly with OS updates; pins use a dated tag plus digest.
 - Configuration in compose, all confirmed with `restate-server --dump-config`: `RESTATE_NODE_NAME=restate-1`,
   `RESTATE_CLUSTER_NAME=ems`, `RESTATE_ROCKSDB_TOTAL_MEMORY_SIZE="512 MiB"` (shown as `512.0 MiB`). The server's
   default retry policy (500 ms, ×2, at most 1 min, 70 attempts, then pause) is left as it is.

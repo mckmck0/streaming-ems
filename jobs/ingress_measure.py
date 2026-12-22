@@ -205,11 +205,11 @@ def run_backlog(out: Path, locations: int, days: float, stable_s: float = 30.0) 
                 )
                 lag[svc] = end - committed
             by_status = {
-                row["status"]: int(row["n"])
+                row["effective_status"]: int(row["n"])
                 for row in env.restate.query(
-                    "SELECT status, count(*) AS n FROM sys_invocation "
+                    "SELECT effective_status, count(*) AS n FROM sys_invocation "
                     f"WHERE starts_with(target_service_key, '{run_id}:') "
-                    "GROUP BY status"
+                    "GROUP BY effective_status"
                 )
             }
             handled = env.restate.handled(run_id)

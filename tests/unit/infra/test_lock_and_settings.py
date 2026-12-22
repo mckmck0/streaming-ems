@@ -1,6 +1,6 @@
 """Python pins and the Restate settings of spec 010.
 
-AC-010-02: `restate-sdk` 1.5.2 and `hypercorn` 0.18.0 exactly, in `uv.lock` and in the default
+AC-010-02: `restate-sdk` 1.6.0 and `hypercorn` 0.18.0 exactly, in `uv.lock` and in the default
 dependency group `actors`; no `[tool.uv] exclude-newer`.
 AC-010-03: `make register` posts with `force: false` unless `FORCE` is given.
 P11: the Restate URLs come from `ems.settings` (`EMS_` prefix), and the Makefile falls back to
@@ -48,14 +48,14 @@ def no_restate_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_ac_010_02_sdk_and_hypercorn_locked_exactly(repo: Path) -> None:
-    assert _locked_versions(repo, "restate-sdk") == ["1.5.2"]
+    assert _locked_versions(repo, "restate-sdk") == ["1.6.0"]
     assert _locked_versions(repo, "hypercorn") == ["0.18.0"]
 
 
 def test_ac_010_02_actors_group_is_default_and_exact(repo: Path) -> None:
     pyproject = _toml(repo / "pyproject.toml")
     assert set(pyproject["dependency-groups"]["actors"]) == {
-        "restate-sdk==1.5.2",
+        "restate-sdk==1.6.0",
         "hypercorn==0.18.0",
     }
     assert "actors" in pyproject["tool"]["uv"]["default-groups"]

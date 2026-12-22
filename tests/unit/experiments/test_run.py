@@ -784,7 +784,7 @@ def test_ac_012_26_lags_hold_each_released_step_with_its_releasing_record(sim_ru
 
 def test_ac_012_32_a_stalled_run_fails_with_its_diagnosis(tmp_path: Path) -> None:
     key = "x"
-    stuck = [{"id": "inv_stuck_1", "target_service_name": "Ems", "status": "backing-off"}]
+    stuck = [{"id": "inv_stuck_1", "target_service_name": "Ems", "effective_status": "backing-off"}]
     ops = FakeOps(stall_after=10, stuck_rows=stuck)
     exp = _experiment()
     first, _ = _first_end(exp)

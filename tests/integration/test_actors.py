@@ -3,7 +3,7 @@
 Every test has its own run_id, so its objects are new. Calls the tests make themselves go through
 the HTTP ingress as one-way sends with an idempotency key, so Restate keeps each completed
 invocation in `sys_invocation` and the test can read how it ended: a call that fails without a retry
-is `completed` with `completion_result = 'failure'`.
+is `completed` with `effective_status = 'failed'`.
 
 The one-site run: PL-LOC-000001 (PV, heat pump, G12 Enea) of the generator's catalog, 2026-10-20
 from 00:00Z for 6 h (24 steps), configured before anything is published.
@@ -70,13 +70,13 @@ def _completed(
         ]
 
     stack.wait_for(
-        lambda: sum(r["status"] == "completed" for r in rows()) >= count,
+        lambda: sum(r["completed"] for r in rows()) >= count,
         TIMEOUT_S,
         f"{service}/{key}/{handler}: {count} completed invocations",
         poll=0.25,
     )
     found = rows()
-    assert all(r["status"] == "completed" for r in found), found
+    assert all(r["completed"] for r in found), found
     return found
 
 
@@ -106,7 +106,7 @@ def test_ac_011_27_configure_twice_with_equal_parameters_changes_nothing(
 
     for service in _services(p):
         rows = _completed(stack_env, run_id, service, key, "configure", 2)
-        assert [r["completion_result"] for r in rows] == ["success", "success"], service
+        assert [r["effective_status"] for r in rows] == ["succeeded", "succeeded"], service
         assert _stored_params(stack_env, run_id, service, key) == p, service
 
     household = restate.states(run_id, "Household")[key]
@@ -143,7 +143,7 @@ def test_ac_011_27_configure_with_other_parameters_fails_without_retry_and_chang
 
     for service in _services(p):
         rows = _completed(stack_env, run_id, service, key, "configure", 2)
-        assert sorted(r["completion_result"] for r in rows) == ["failure", "success"], service
+        assert sorted(r["effective_status"] for r in rows) == ["failed", "succeeded"], service
         assert _stored_params(stack_env, run_id, service, key) == p, service
 
 
@@ -163,7 +163,7 @@ def test_ac_011_27_parameters_for_another_key_fail_without_retry(
 
     for service in _services(p):
         rows = _completed(stack_env, run_id, service, wrong, "configure", 1)
-        assert [r["completion_result"] for r in rows] == ["failure"], service
+        assert [r["effective_status"] for r in rows] == ["failed"], service
         assert _stored_params(stack_env, run_id, service, wrong) is None, service
         assert "state" not in stack_env.restate.states(run_id, service).get(wrong, {}), service
     assert _stored_params(stack_env, run_id, "Household", key) is None
@@ -213,7 +213,7 @@ def test_ac_011_29_an_internal_message_at_an_unconfigured_object_fails_once_and_
     )
     for service, handler in (("Ems", "on_step"), ("Household", "on_prices")):
         rows = _completed(stack_env, run_id, service, key, handler, 1)
-        assert [r["completion_result"] for r in rows] == ["failure"], service
+        assert [r["effective_status"] for r in rows] == ["failed"], service
 
     # A later record of the same household is handled: the key is not blocked.
     producer = Producer(base_config(bootstrap, "ems-tests"))
@@ -225,7 +225,7 @@ def test_ac_011_29_an_internal_message_at_an_unconfigured_object_fails_once_and_
     assert producer.flush(30) == 0
     restate.wait_handled(run_id, 1, timeout=TIMEOUT_S, services=("Household",))
     rows = _completed(stack_env, run_id, "Household", key, "on_measurement", 1)
-    assert [r["completion_result"] for r in rows] == ["success"]
+    assert [r["effective_status"] for r in rows] == ["succeeded"]
     # AC-011-28: unconfigured, it keeps the log and the counter only, and sent nothing.
     assert set(restate.states(run_id, "Household")[key]) == {"log", "n"}
     assert restate.states(run_id, "Tariff") == {}
@@ -235,7 +235,7 @@ def test_ac_011_29_an_internal_message_at_an_unconfigured_object_fails_once_and_
         "Ems", key, "configure", PARAMS_SERDE.serialize(p), idempotency_key=f"{key}:Ems:configure"
     )
     rows = _completed(stack_env, run_id, "Ems", key, "configure", 1)
-    assert [r["completion_result"] for r in rows] == ["success"]
+    assert [r["effective_status"] for r in rows] == ["succeeded"]
     assert _stored_params(stack_env, run_id, "Ems", key) == p
 
 

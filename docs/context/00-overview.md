@@ -40,7 +40,7 @@ one extra.
 | Historical backfill on real data: fetch once, build offline, replay; windows 2026-04-02 … 06-30 (spec 008) and 2026-04-02 … 12-04 (stage 4a) fetched | Built |
 | Domain core: 2026 tariffs of four DSOs, hourly net-billing settlement with the deposit, price signal, actions, `Policy`, offline reference and stepper (spec 009) | Built |
 | Time and ordering model, actor skeleton design (stage 1: ADR 0017, `01-architecture.md`) | Built in stage 3 |
-| Restate environment and Kafka into a Virtual Object: Restate 1.8.1-hotfix.2, the Kafka ingress integration, `make register`/`dev`, e2e and fault tiers, coverage, CI, a probe object, the spike reproduced (stage 2, spec 010) | Built |
+| Restate environment and Kafka into a Virtual Object: Restate 1.8.2 (since 2026-12-22), the Kafka ingress integration, `make register`/`dev`, e2e and fault tiers, coverage, CI, a probe object, the spike reproduced (stage 2, spec 010) | Built |
 | Actor skeleton: the assembler, Household, Tariff, Weather, NoBattery, SelfConsumption, Ems, Battery, Meter; corrections of late readings; run configuration (stage 3, spec 011) | Built |
 | Clocks and systems experiments: the live deadline clock, strategy changes at run time, the experiment runner (`make exp`), the timing log and the export; laptop validation runs (stage 4, spec 012) | Built |
 | Real-data window April–November 2026 | Fetch started 2026-12-22, not yet checked for completeness (risk L1) |
@@ -198,6 +198,9 @@ one extra.
   - 4b measures how the system scales with strategies, so it waits for the real ones. The cost: every run until then
     keeps the connection fault of risk K16, and problems on Linux or with several processes show up late.
   - The decisions already taken for 4b and what was found are in its brief (`01-architecture.md`).
+- 2026-12-22: Restate goes to 1.8.2 and `restate-sdk` to 1.6.0 now, not in stage 4b, so stages 4c to 6 are built on
+  the version the evaluation will use. What changed for us is in `05-deploy-and-infra.md`. Every experiment recorded
+  so far ran on 1.8.1-hotfix.2 and 1.5.2; its timings are not compared with runs on the new versions (11).
 
 ### Repo map (current and planned)
 
@@ -249,7 +252,7 @@ conversation from its brief in `01-architecture.md`.
 | 4d Twelve-month window (a target, not a condition for stage 7) | The 2027 tariffs of the four DSOs and a check of the 2027 settlement rules (a small spec: other years fail fast, risk D9); then one fetch of 2026-04-02 … 2027-04-01 | The recording is complete and built, and a reference run closes every month through March 2027. If it does not work out, the final results use `apr-nov-2026` |
 | 5 Strategies and forecasts | The battery wear model, a price rule, the Evaluator (online comparison of the shadow strategies), forecasts with a persistence baseline, MPC, the offline oracle | Per-strategy results against the reference (RQ2) |
 | 6 Adaptive Selector | Selector against the best fixed strategy (RQ3) | RQ3 results |
-| 4b Systems evaluation, preparation (after stage 6, decided 2026-12-22) | The Restate and SDK version bump, Hypercorn's connection settings (K16), configurable fault rates (H6), several SDK processes, a Linux host, the strategy axis up to 8, what one more shadow strategy costs the live one, slow and failing shadow strategies, a report command with tables and figures | The live run with faults is repeated in daylight with estimates and late readings in it; the limiting component is named from measurements |
+| 4b Systems evaluation, preparation (after stage 6, decided 2026-12-22) | Hypercorn's connection settings (K16), configurable fault rates (H6), several SDK processes, a Linux host, the strategy axis up to 8, what one more shadow strategy costs the live one, slow and failing shadow strategies, a report command with tables and figures | The live run with faults is repeated in daylight with estimates and late readings in it; the limiting component is named from measurements |
 | 7 Final measurements | The evaluation protocol of `11-experiments.md`, at least 5 repetitions per configuration | RQ1–RQ3 answered from recorded results |
 
 ### Next steps (2026-12-22)

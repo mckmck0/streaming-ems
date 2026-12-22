@@ -186,7 +186,7 @@ class StackOps:
     def pending(self, run_id: str) -> int:
         rows = self._env().restate.query(
             "SELECT count(*) AS n FROM sys_invocation "
-            f"WHERE starts_with(target_service_key, '{run_id}:') AND status <> 'completed'"
+            f"WHERE starts_with(target_service_key, '{run_id}:') AND NOT completed"
         )
         return int(rows[0]["n"]) if rows else 0
 

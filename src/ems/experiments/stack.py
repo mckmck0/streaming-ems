@@ -74,6 +74,8 @@ TOPIC_SERVICE = {t: INGRESS_TARGETS[svc][0] for svc, ts in INGRESS_TOPICS.items(
 STEP_INBOX = {"Ems": "acks", "Battery": "commands", "Meter": "flows"}  # strategies: "steps"
 CONFIGURED = ("Household", "Weather", "Ems", "Battery", "Meter")  # plus each strategy of the run
 STRICT_ATTEMPTS = 4  # failed attempts after which a strict wait calls an invocation failed
+# `sys_invocation.effective_status` of an invocation that will not complete its work on its own.
+NOT_COMPLETING = ("paused", "failed", "killed", "cancelled")
 # After a kill the harness itself caused, the admin API may answer with any 5xx while partitions
 # recover: a wait retries those for this long (spec 012, AC-012-38; the fault tier records them).
 KILL_WINDOW_S = 60.0
@@ -405,7 +407,7 @@ class Restate:
     def invocations(
         self, run_id: str, *, suspect_only: bool = False, min_retries: int = STRICT_ATTEMPTS
     ) -> list[dict[str, Any]]:
-        """The invocations of the run's objects: target, status, result, last failure, attempts.
+        """The invocations of the run's objects: target, stage, status, last failure, attempts.
 
         With ``suspect_only``, only those that are paused, failed or retried at least
         ``min_retries`` times (and, below ``STRICT_ATTEMPTS``, backing off): the filter runs in SQL,
@@ -414,17 +416,16 @@ class Restate:
         where = f"starts_with(target_service_key, '{_check_name(run_id)}:')"
         if suspect_only:
             terms = [
-                "status = 'paused'",
-                "completion_result = 'failure'",
+                f"effective_status IN ({_sql_names(NOT_COMPLETING)})",
                 f"retry_count >= {int(min_retries)}",
             ]
             if min_retries < STRICT_ATTEMPTS:
-                terms.append("status = 'backing-off'")
+                terms.append("effective_status = 'backing-off'")
             where += f" AND ({' OR '.join(terms)})"
         return self.query(
-            "SELECT id, target_service_name, target_service_key, target_handler_name, status, "
-            "invoked_by, completion_result, last_failure, retry_count FROM sys_invocation "
-            f"WHERE {where}"
+            "SELECT id, target_service_name, target_service_key, target_handler_name, stage, "
+            "effective_status, completed, invoked_by, last_failure, retry_count "
+            f"FROM sys_invocation WHERE {where}"
         )
 
     def configure(self, params: Mapping[str, Any], services: Sequence[str] | None = None) -> None:
@@ -501,7 +502,7 @@ def failed(row: Mapping[str, Any], *, strict: bool = True) -> bool:
     for ``STRICT_ATTEMPTS`` failed attempts before it calls an invocation failed (seen in spec 011's
     e2e runs). The fault tier passes ``strict=False``: a kill can fail many attempts in a row.
     """
-    if row.get("status") == "paused" or row.get("completion_result") == "failure":
+    if row.get("effective_status") in NOT_COMPLETING:
         return True
     keeps_failing = int(row.get("retry_count") or 0) >= STRICT_ATTEMPTS
     return strict and bool(row.get("last_failure")) and keeps_failing

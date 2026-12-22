@@ -31,8 +31,8 @@ from ems.contracts.topics import STREAM_TOPICS
 from ems.experiments import stack
 
 RESTATE_IMAGE = (
-    "restatedev/restate:1.8.1-hotfix.2-20261102"
-    "@sha256:e3a11e7c694cfe0c134eca1652992c068bef0bcba3caeec9d2a3b3bc50daa62e"
+    "restatedev/restate:1.8.2-20261221"
+    "@sha256:e36a85cb39cd009da34614ed548fc1047b990e1dbb62ad8fe6dfb81858c9f458"
 )
 INGRESS_IMAGE = (
     "ghcr.io/restatedev/ingress-integration-kafka:0.1.1-20261109"

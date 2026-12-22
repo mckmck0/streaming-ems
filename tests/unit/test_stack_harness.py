@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import re
 import socket
 import subprocess
 import sys
@@ -41,7 +42,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, ClassVar, NoReturn
+from typing import Any, ClassVar, NoReturn, cast
 
 import httpx
 import pytest
@@ -52,6 +53,7 @@ from ems.actors.reorder import Inbox
 from ems.actors.serde import serde_for
 from ems.assembler.params import RunParams
 from ems.experiments import stack
+from ems.experiments.ops import StackOps
 from ems.experiments.runs import managed_params, pse_table
 from ems.settings import EmsSettings
 
@@ -304,9 +306,10 @@ def _row(**fields: Any) -> dict[str, Any]:
         "target_service_name": "Household",
         "target_service_key": LOCATION,
         "target_handler_name": "on_measurement",
-        "status": "completed",
+        "stage": "finished",
+        "effective_status": "succeeded",
+        "completed": True,
         "invoked_by": "ingress",
-        "completion_result": "success",
         "last_failure": None,
         "retry_count": 1,
     }
@@ -316,19 +319,27 @@ def _row(**fields: Any) -> dict[str, Any]:
 # A transport error between Restate and the SDK service (an HTTP/2 stream closed) fails one attempt
 # and the retry succeeds; a handler that raises fails every attempt. Strict mode fails on the second
 # kind only: an invocation still failing after STRICT_ATTEMPTS attempts (AC-011-45, revised).
-PAUSED = _row(status="paused", completion_result=None, last_failure="RT0016 journal mismatch")
-FAILED = _row(completion_result="failure", target_handler_name="on_step", target_service_name="Ems")
+def _open(status: str, **fields: Any) -> dict[str, Any]:
+    """An invocation that has not finished, in the given `effective_status`."""
+    stage = "inbox" if status == "backing-off" else status
+    return _row(stage=stage, effective_status=status, completed=False, **fields)
+
+
+PAUSED = _open("paused", last_failure="RT0016 journal mismatch")
+FAILED = _row(effective_status="failed", target_handler_name="on_step", target_service_name="Ems")
+# Restate 1.8.2 tells killed and cancelled invocations from failed ones; none of them did its work.
+KILLED = _row(effective_status="killed")
+CANCELLED = _row(effective_status="cancelled")
 H2 = "[500 Internal] h2 pool connection error: stream closed because of a broken pipe"
-RETRYING = _row(status="backing-off", completion_result=None, last_failure=H2, retry_count=2)
-KEEPS_FAILING = _row(
-    status="backing-off",
-    completion_result=None,
+RETRYING = _open("backing-off", last_failure=H2, retry_count=2)
+KEEPS_FAILING = _open(
+    "backing-off",
     last_failure="[500 Internal] ValueError: quarter-hour 9 out of order",
     retry_count=stack.STRICT_ATTEMPTS,
 )
 RETRIED_THEN_DONE = _row(last_failure=H2, retry_count=2)
 CLEAN = _row()
-RUNNING = _row(status="running", completion_result=None)
+RUNNING = _open("running")
 
 
 @pytest.mark.parametrize(
@@ -338,6 +349,10 @@ RUNNING = _row(status="running", completion_result=None)
         (PAUSED, False, True),
         (FAILED, True, True),
         (FAILED, False, True),
+        (KILLED, True, True),
+        (KILLED, False, True),
+        (CANCELLED, True, True),
+        (CANCELLED, False, True),
         (RETRYING, True, False),
         (RETRYING, False, False),
         (KEEPS_FAILING, True, True),
@@ -717,7 +732,7 @@ def test_ac_011_44_stack_env_registers_the_app_after_closing_ingestion_and_befor
 
 SUSPECT_WHERE = (
     f"starts_with(target_service_key, '{RUN_ID}:') AND "
-    "(status = 'paused' OR completion_result = 'failure' OR retry_count >= 4)"
+    "(effective_status IN ('paused', 'failed', 'killed', 'cancelled') OR retry_count >= 4)"
 )
 RUN_PREFIX = f"starts_with(target_service_key, '{RUN_ID}:')"
 
@@ -750,16 +765,32 @@ def test_ac_012_38_the_stall_query_adds_backing_off_from_one_retry() -> None:
     head = f"{RUN_PREFIX} AND ("
     assert where.startswith(head) and where.endswith(")"), where
     assert set(where[len(head) : -1].split(" OR ")) == {
-        "status = 'paused'",
-        "completion_result = 'failure'",
+        "effective_status IN ('paused', 'failed', 'killed', 'cancelled')",
         "retry_count >= 1",
-        "status = 'backing-off'",
+        "effective_status = 'backing-off'",
     }
 
 
 def test_ac_012_38_invocations_without_suspect_only_reads_the_whole_run() -> None:
     _, sql = _recorded([], lambda r: r.invocations(RUN_ID))
     assert _where(sql[-1]) == RUN_PREFIX
+
+
+def test_invocation_queries_use_no_column_restate_1_8_2_deprecates() -> None:
+    """`status` and `completion_result` of `sys_invocation` are deprecated since Restate 1.8.2."""
+
+    def pending(r: stack.Restate) -> int:
+        ops = StackOps()
+        ops.env = cast("Any", SimpleNamespace(restate=r))
+        return ops.pending(RUN_ID)
+
+    _, whole = _recorded([], lambda r: r.invocations(RUN_ID))
+    _, suspect = _recorded([], lambda r: r.invocations(RUN_ID, suspect_only=True, min_retries=1))
+    count, open_only = _recorded([{"n": 3}], pending)
+    assert count == 3
+    assert _where(open_only[-1]) == f"{RUN_PREFIX} AND NOT completed"
+    for sql in (*whole, *suspect, *open_only):
+        assert re.search(r"\b(status|completion_result)\b", sql) is None, sql
 
 
 def test_ac_012_38_wait_run_reads_only_suspect_invocations(canned: list[CannedRestate]) -> None:

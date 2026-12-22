@@ -40,8 +40,8 @@ DAY_S = 86400.0
 TIMEOUT_S = 120.0
 INTERNAL = (("Tariff", "subscribe"), ("Household", "on_prices"))  # key-less, invoked by a service
 COLUMNS = (
-    "id, target_service_name, target_service_key, target_handler_name, status, invoked_by, "
-    "idempotency_key, completion_result, journal_retention, completion_retention, journal_size"
+    "id, target_service_name, target_service_key, target_handler_name, effective_status, "
+    "completed, invoked_by, idempotency_key, journal_retention, completion_retention, journal_size"
 )
 _DURATION = re.compile(
     r"^P(?:(?P<d>\d+)D)?(?:T(?:(?P<h>\d+)H)?(?:(?P<m>\d+)M)?(?:(?P<s>\d+(?:\.\d+)?)S)?)?$"
@@ -83,7 +83,7 @@ def _configure_and_read(env: stack.StackEnv, run_id: str) -> tuple[int, list[dic
     stack.wait_for(configured, TIMEOUT_S, f"{run_id}: not every object configured", poll=0.25)
     stack.wait_for(snapshot_applied, TIMEOUT_S, f"{run_id}: no price snapshot applied", poll=0.25)
     stack.wait_for(
-        lambda: all(r["status"] == "completed" for r in _rows(env.restate, run_id)),
+        lambda: all(r["completed"] for r in _rows(env.restate, run_id)),
         TIMEOUT_S,
         f"{run_id}: invocations still running",
         poll=0.25,
@@ -93,7 +93,7 @@ def _configure_and_read(env: stack.StackEnv, run_id: str) -> tuple[int, list[dic
 
 def _summary(run_id: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
     def short(r: Mapping[str, Any]) -> dict[str, Any]:
-        keys = ("target_service_name", "target_handler_name", "status", "invoked_by")
+        keys = ("target_service_name", "target_handler_name", "effective_status", "invoked_by")
         keys += ("idempotency_key", "journal_retention", "completion_retention", "journal_size")
         return {k: r.get(k) for k in keys}
 
@@ -131,7 +131,7 @@ def _recreate_restate(restate: stack.Restate, env: Mapping[str, str] | None) -> 
 
 
 def _completed(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [r for r in rows if r["status"] == "completed"]
+    return [r for r in rows if r["completed"]]
 
 
 def test_ac_012_18_journal_retention_one_day_by_default_and_zero_when_set(

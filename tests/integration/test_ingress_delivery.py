@@ -36,7 +36,7 @@ def test_ac_010_08_each_topic_reaches_its_handler_under_the_record_key(
 
     handlers: dict[tuple[str, str], set[str]] = {}
     for inv in stack_env.restate.invocations(run_id):
-        assert inv["status"] == "completed", inv
+        assert inv["completed"], inv
         target = (inv["target_service_name"], inv["target_service_key"])
         handlers.setdefault(target, set()).add(inv["target_handler_name"])
     assert handlers == {

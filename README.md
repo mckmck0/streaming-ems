@@ -5,7 +5,7 @@
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![ty](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ty/main/assets/badge/v0.json)](https://github.com/astral-sh/ty)
-[![Restate](https://img.shields.io/badge/Restate-1.8.1--hotfix.2-blue)](https://github.com/restatedev/restate)
+[![Restate](https://img.shields.io/badge/Restate-1.8.2-blue)](https://github.com/restatedev/restate)
 [![Kafka](https://img.shields.io/badge/Kafka-4.3.1-black)](https://kafka.apache.org)
 
 MSc thesis project: an energy management system for residential prosumers (PV + home battery + grid,

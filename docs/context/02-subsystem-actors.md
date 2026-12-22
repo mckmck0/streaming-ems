@@ -9,7 +9,7 @@ parameters ADR 0019.
 
 ### Runtime and SDK service
 
-- Restate server `1.8.1-hotfix.2` in compose (service `restate`, pins in `05-deploy-and-infra.md`): one node,
+- Restate server `1.8.2` in compose (service `restate`, pins in `05-deploy-and-infra.md`): one node,
   node name `restate-1`, cluster `ems`, memory pools sized to fit its 2 GiB container (RocksDB 512 MiB, invoker
   512 MiB, query engine 384 MiB, Bifrost record cache 128 MiB; spec 012, confirmed with
   `restate-server --dump-config`), data on the named volume `restate-data`. Ingress `127.0.0.1:8080`,
@@ -18,7 +18,9 @@ parameters ADR 0019.
 - The SDK service is `ems.actors.app`, served by hypercorn on `127.0.0.1:9080` (`make dev`, with `--reload`).
   The Restate container reaches it as `host.docker.internal:9080` (checked on Docker Desktop 29.7.2 with the
   service bound to 127.0.0.1 only; `extra_hosts: host-gateway` gives the name on Linux engines, where a
-  loopback-only bind is probably not reachable: stage 4b). Restate talks HTTP/2 bidirectional streaming to it and negotiates service protocol 5–7 with `restate-sdk` 1.5.2.
+  loopback-only bind is probably not reachable: stage 4b). Restate talks HTTP/2 bidirectional streaming to it and
+  negotiates service protocol 5–7 with `restate-sdk` 1.6.0. It runs at most 16 invocations per connection and replaces
+  each connection after 5 minutes (defaults since 1.8.2).
 - Default invocation retry policy of the server, as Restate reports it for every service: 500 ms initial
   interval, factor 2, at most 1 min between attempts, 70 attempts, then **pause** (a paused invocation waits for
   a manual resume, risk A7).
@@ -183,12 +185,12 @@ An invocation that keeps failing pauses after the retry policy's 70 attempts (ri
 service stays down for about an hour or a handler keeps raising. It waits for a manual resume.
 
 - List them: `curl -s 127.0.0.1:9070/query --json "{\"query\": \"SELECT id, target_service_name,
-  target_service_key, target_handler_name, last_failure FROM sys_invocation WHERE status = 'paused'\"}"`.
+  target_service_key, target_handler_name, last_failure FROM sys_invocation WHERE effective_status = 'paused'\"}"`.
 - Resume one through the admin API: `curl -X PATCH 127.0.0.1:9070/invocations/<id>/resume`. To resume it on a
   newer deployment after a code fix, add `?deployment=latest` or `?deployment=<deployment id>`
   (<https://docs.restate.dev/services/invocation/managing-invocations> and the admin API reference "Resume an
   invocation", read 2026-11-25).
-- The CLI ships in the server image (`restate-cli` 1.8.1-hotfix.2, checked 2026-11-22):
+- The CLI ships in the server image (`restate-cli` 1.8.2, checked 2026-12-22):
   `docker exec -it ems-restate-1 restate invocations list --status paused`,
   `docker exec -it ems-restate-1 restate invocations resume <id> [--deployment latest]`. Pipe JSON from
   `docker exec` without `-t` (for example `docker exec ems-restate-1 restate sql --json "…"`): with `-t` the
@@ -196,9 +198,10 @@ service stays down for about an hour or a handler keeps raising. It waits for a 
 - A resume on a new deployment replays the journal against the new code. If the fix changes a journaled
   operation before the one that failed, the replay fails with RT0016 ("journal mismatch"). Then kill the
   invocation and redo its effect in a new run (a new `run_id`).
-- A pending live deadline shows in `sys_invocation` with `status = 'scheduled'`. On the pinned server
-  `scheduled_start_at` comes back null unless `scheduled_at` is selected in the same query (seen 2026-11-25,
-  `tests/integration/test_deadline.py`).
+- A pending live deadline shows in `sys_invocation` with `effective_status = 'scheduled'`, and `scheduled_start_at`
+  gives its time (`tests/integration/test_deadline.py`).
+- Queries use `stage`, `effective_status` and `completed`. Restate 1.8.2 deprecates `status` and `completion_result`
+  and will remove them (its release notes, read 2026-12-22).
 
 ### How R1–R7 hold (stages 3 and 4)
 

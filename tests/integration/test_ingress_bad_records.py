@@ -57,6 +57,6 @@ def test_ac_010_10_bad_records_are_counted_and_later_records_follow(
     assert log["rejected"] == 2
     entry = log["topics"][topic]
     assert (entry["n"], entry["regressions"], entry["partition_changes"]) == (4, 0, 0)
-    assert all(inv["status"] == "completed" for inv in stack_env.restate.invocations(run_id))
+    assert all(inv["completed"] for inv in stack_env.restate.invocations(run_id))
     records = stack.read_run(stack_env.settings, stack_env.prefix, run_id)
     assert stack.offline_logs(records) == {("Household", key): log}

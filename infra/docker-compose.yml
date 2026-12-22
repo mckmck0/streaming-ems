@@ -130,9 +130,9 @@ services:
     restart: unless-stopped
 
   restate:
-    # Restate 1.8.1-hotfix.2 (2026-11-02), the newest release. One node; the SDK service runs on the host
-    # (`make dev`, 127.0.0.1:9080) and is registered as host.docker.internal:9080 (`make register`).
-    image: restatedev/restate:1.8.1-hotfix.2-20261102@sha256:e3a11e7c694cfe0c134eca1652992c068bef0bcba3caeec9d2a3b3bc50daa62e
+    # Restate 1.8.2 (2026-12-17; image rebuilt 2026-12-21), the newest release. One node; the SDK service
+    # runs on the host (`make dev`, 127.0.0.1:9080), registered as host.docker.internal:9080 (`make register`).
+    image: restatedev/restate:1.8.2-20261221@sha256:e36a85cb39cd009da34614ed548fc1047b990e1dbb62ad8fe6dfb81858c9f458
     hostname: restate
     environment:
       RESTATE_NODE_NAME: "restate-1"         # fixed: the node finds its data under /restate-data/<node name>
