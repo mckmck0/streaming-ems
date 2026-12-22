@@ -28,7 +28,7 @@ official source. Each version records the date it was checked. New and bumped pi
 
 Elsewhere: decision records in [../adr/](../adr/README.md); the frozen seed brief in
 [../bootstrap/PROJECT_CONTEXT.md](../bootstrap/PROJECT_CONTEXT.md), read only to trace where something came
-from; thesis notes in `../thesis/`.
+from; thesis notes and the chapter plan (`outline.md`, in Polish) in `../thesis/`.
 
 ## Which source wins
 

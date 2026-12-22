@@ -30,6 +30,39 @@ state:
 Savings are reported against NoBattery and SelfConsumption on both `bill_pln` and `ledger_net_cost_pln`. Results
 record the tariff version ids, the RCEm entries used (source `pse` or `proxy`) and the cohort (P14).
 
+### Evaluation protocol (2026-12-22; runs in stage 7)
+
+- **Scale (RQ1b):** a curve up to saturation, for example 100, 200, 400 and 800 households × 1, 2, 4 and 8 strategies.
+  Every row of one comparison uses the same catalog size (`locations`).
+- **Host:** one Linux machine without Docker Desktop. First 1, 2 and 4 SDK processes at the same load, to tell a limit
+  of the Python service from a limit of Restate. Only if Restate is the limit: 1 against 3 Restate nodes at the same
+  load.
+- **Which machine:** stage 4b uses the author's PC (i7-6700, 16 GB, Ubuntu). It is native x86 like the Kafka ingress
+  image, which the Mac emulates, and it has no Docker Desktop. It is too small for the final curve: Kafka, Restate,
+  three ingress JVMs, the generator and up to 4 SDK processes would share 4 cores, so the host could saturate before
+  the component being looked for. The final measurements run on one cloud VM with 16 vCPUs. Every row of one
+  comparison comes from the same machine.
+- **Machine time:** 4 × 4 configurations × 5 repetitions × 15 min (1 day at speed 96) is 20 h, plus a stack reset per
+  run. As a price reference, Azure `F16s_v2` in Poland Central listed 0.776 USD/h (Azure Retail Prices API,
+  2026-12-22), so about 20 USD with resets, without disk.
+- **Student Azure subscription (100 USD):** the credit covers the runs; the vCPU quota may not. Azure for Students is not
+  eligible for quota increases (Azure subscription limits page, read through a search 2026-12-22); users report 4–6
+  vCPUs per region, to be checked on the account. That is fewer cores than the PC has, so below 16 vCPUs the final
+  runs need a pay-as-you-go subscription, or stay on the PC with its own saturation reported as the limit.
+- **Not AKS:** its nodes count against the same quota, a system pool needs at least two nodes of 4 vCPUs (AKS system
+  pool page, same check), and the runner drives Docker Compose, so it would need manifests and a second backend
+  first. AKS becomes useful only for 1 against 3 Restate nodes.
+- **Cost of a shadow strategy (RQ1):** the decision latency of the live strategy as shadow strategies are added, and
+  whether a slow or failing shadow strategy affects the live one or its neighbours.
+- **Repetitions:** at least 5 per configuration, reported with their spread (`repetitions` combines with `matrix`).
+- **Recovery (RQ1a):** recovery times by phase appear beside the latencies. Every latency table states that its
+  percentiles leave out the recovery windows.
+- **Live mode:** a live run checks invariants, not equality with the offline reference, because the clock may decide
+  when a step closes (risk A4). Its description says so.
+- **Energy (RQ2, RQ3):** the bill is primary; self-consumption and the number of cycles are secondary. The data window
+  is April–November 2026: conclusions from spring alone are too weak. For RQ3 the best fixed strategy is chosen on
+  another period than the comparison.
+
 ### Data-generator benchmark (spec 003)
 
 `make bench` → `experiments/results/benchmark-<UTC>/results.json` (window, config, versions, hardware, commit).
@@ -166,8 +199,8 @@ time, faults). Scaling up is a config change.
 
 ### Validation runs (spec 012)
 
-Laptop validation of the runner and the measurement, not thesis evidence (the evaluation runs later at growing
-scale; OPEN in `00-overview.md`: where). One host (Apple silicon laptop, Docker Desktop VM), Restate limited to
+Laptop validation of the runner and the measurement, not thesis evidence (the evaluation follows the
+protocol above). One host (Apple silicon laptop, Docker Desktop VM), Restate limited to
 2 GiB, one hypercorn worker. Every run below ended `ok` with 0 exactly-once mismatches and no OOM kill. Latency
 is p50 / p99 and release lag is p99, from `summary.json`.
 
@@ -179,12 +212,14 @@ is p50 / p99 and release lag is p99, from `summary.json`.
   | r0 | 0.22 / 3.75 / 0.08 s | 1.15 / 0.54 / 0.06 s | 252 ms / 2.76 s | 10.6 s | no |
   | r1 | 0.23 / 3.99 / 0.09 s | 1.53 / 0.64 / 0.00 s | 292 ms / 2.05 s | 3.8 s | yes |
 
+  The latency percentiles leave out the steps inside the recovery windows (metric definition above).
   About 66 records/s and 85 invocations/s. Restate's anonymous memory peaked at 1.5 GB.
 - `sys-strategy-change-20261125T125749Z` (commit `ee4e40d`): NoBattery joined all 100 households at step 48 and
   left at step 144. Each household has 2 changes and 0 refusals, June closed for SelfConsumption and the real
   battery, and the state equals the twin. Decision latency 229 ms / 3.05 s; release lag 10.66 s (max 21.8 s),
   not sustained at 96.
-- `sys-scale-20261125T134051Z` (commit `cef8c21`), speed 96, 1 day:
+- `sys-scale-20261125T134051Z` (commit `cef8c21`), speed 96, 1 day. It ran with a catalog of 1,400 locations, the other
+  sim runs with 350, so its rows cannot be compared directly with theirs:
 
   | Households × strategies | Sustained | Release lag | Decision latency | Invocations/s | Retries |
   |---|---|---|---|---|---|
@@ -196,7 +231,9 @@ is p50 / p99 and release lag is p99, from `summary.json`.
   At 400 households Restate's total memory peaked at 2.13 GB (page cache included) against its 2 GiB limit;
   anonymous memory stayed at 1.66–1.68 GB. State at 400 × 2 totals 2.1 MB for Household, 3.7 MB for Meter,
   4.0 MB for NoBattery and 3.7 MB for SelfConsumption. Tariff state is 13.8 kB. So 400 households is beyond what
-  one laptop sustains at speed 96.
+  one laptop sustains at speed 96. Whether Restate or the single SDK process
+  sets that limit is not known: the SDK process peaked at about one full core (101 %), but it also peaked at 94 % at
+  speed 24, and only peaks are stored (stage 4b records the series).
 - `sys-speed-20261125T191457Z` (commit `3015765`), 100 households × 2 strategies, `host_slept_s` ≤ 0.07 s in
   every run:
 
@@ -222,11 +259,20 @@ is p50 / p99 and release lag is p99, from `summary.json`.
   - In this window the faults left no reading missing or late (0 estimates, 0 late, one duplicate production
     reading), `price_replaced` was 0, and no forecast run fell inside it (`forecast_age_h` count 0).
   - Every step was therefore released by the deadline. The estimate path of a missing reading (ADR 0018) is
-    covered by the integration tier, not by this run.
+    covered by the integration tier, not by this run. The run is repeated with raised fault rates and in daylight, so
+    that PV is not zero (stage 4b).
 
-Observation for the evaluation: the maximum release lag is about 10.7 s at every speed from 24 to 96, so it does
-not scale with the load. It points to a periodic stall somewhere in the stack, not to queueing. Find its source
-(Restate, Kafka or the Docker Desktop VM) when the runs move to the cluster.
+Observation for the evaluation: the maximum release lag is about 10.7 s at every speed from 24 to 96, so its size
+does not scale with the load. Read again from `lags.parquet` and `timings.jsonl` of `sys-speed-20261125T191457Z` on
+2026-12-22, it is not a stall of the whole stack:
+- it hits 5 to 30 of the 100 households at one step, while the median lag of that step stays at 0.3–0.6 s;
+- it happened 1, 2 and 6 times in the runs at speed 24, 48 and 96;
+- the late households' `on_measurement` calls commit together about 10.6 s after the record was due, and in 7 of the
+  9 cases handlers of other keys kept committing in between. In the other two (speed 24 and 48) no handler committed;
+  steps are 37.5 and 18.75 s apart there, so probably nothing was due.
+
+The near-constant length suggests a timeout or a retry interval between the Kafka ingress, Restate and the SDK
+service. That is a hypothesis; the cause is still open (risk K16).
 
 ## What to build
 
@@ -241,8 +287,8 @@ not scale with the load. It points to a periodic stall somewhere in the stack, n
 
 ## Open questions
 
-- OPEN: which strategies form the research contribution (brief §13). The LLM-based strategy (CLM-8B) is optional
-  (gate in `00-overview.md`).
+- Closed (2026-12-22): the strategy set of RQ2 (`00-overview.md`). ML and LLM strategies are optional.
+- OPEN: the cause of the 10.6 s release lag (risk K16) and the component that limits the scale (stage 4b).
 - Closed (spec 012, ADR 0022): the export reads state through SQL on the admin API's `state` table; no per-step
   data stay in object state, per-step series come from the offline fold once it equals the actors' state; the
   systems metrics come from the timing log and the runner's samples.

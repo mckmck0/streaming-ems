@@ -286,5 +286,6 @@ fuse ≤ 63 A, otherwise C21 (not settled). Metering points (PPE) are 18-digit G
 
 - VERIFY: typical household consumption (GUS BDL primary figure; secondary sources give a median of about
   2,000–2,500 kWh/yr, plus 5–6 MWh/yr with a heat pump).
-- OPEN: battery wear model.
+- OPEN: battery wear model (per kWh of throughput or by counting cycles, brief §4). Needed before the MPC of
+  stage 5, because it enters the objective.
 - VERIFY: the legal RCEm publication deadline in IRiESP (above); the model uses PSE's practice, the 11th.

@@ -419,6 +419,43 @@ as it was handed over:
   joins every household without a restart.
 - **Start with:** "Plan stage 4 from its brief in `docs/context/01-architecture.md`."
 
+### Stage 4b · Systems evaluation, preparation
+
+- **Read first:** `11-experiments.md` (evaluation protocol, validation runs), risks H6, K14, K16, G12, A16.
+- **Already decided:** the axes, the repetitions and the order of the host comparisons (`11-experiments.md`).
+- **Found while planning (2026-12-22):**
+  - `data.generator_config` of an experiment config reaches the catalog, the parameters and the manifest, but not the
+    publisher (H6), so raised fault rates in a config would have no effect today.
+    `tests/fixtures/generator.faults.yaml` holds the raised rates of the e2e tier (3 % missing, 15 % late).
+  - The SDK service is one hypercorn process. With several, each writes its own timing lines, and the harness kills
+    and samples the whole process group; check both.
+  - Only two policies exist, so 4 and 8 strategies need either parameter variants of a rule or copies that only
+    add load. Their results must not be read as an energy comparison.
+  - The harness binds the SDK service to 127.0.0.1 and Restate reaches it as `host.docker.internal`. On a Linux engine
+    that name is the bridge address, where a service bound to loopback only does not listen, so registration should
+    fail there. Not tried yet; make the bind address a setting and keep it off public interfaces.
+  - The host sampler keeps only the CPU peak of the SDK process, and the peak reaches about one core even at speed 24.
+    A saturation claim needs the series over the run.
+  - Measuring a slow or failing shadow strategy needs a test policy that is slow or raises; none exists.
+- **This stage decides:** how a run sets its number of SDK processes; what fills the strategy axis; the format of the
+  report command.
+- **Done when:** see the stage table in `00-overview.md`.
+- **Start with:** "Plan stage 4b from its brief in `docs/context/01-architecture.md`."
+
+### Stage 4c · Dynamic tariff
+
+- **Read first:** `12-domain-model.md`, `13-subsystem-ingest.md` (historical backfill), spec 009 User Story 5 (the
+  legal basis: Prawo energetyczne art. 3 pkt 6d, art. 5 ust. 4f–4i).
+- **Already decided:** it is one more tariff kind in config; G11 and G12 stay.
+- **Known gaps:** `history fetch` and `history build` handle one market (`rce-pln`), while the live adapter already
+  reads `csdac-pln` as market `PL_SDAC`. An added report must resume into the existing recording without fetching
+  the weather again. The runner publishes synthetic data only (`StackOps.publish`).
+- **This stage decides:** the seller's price formula (day-ahead price plus which margin and fees, from a published
+  offer); which distribution tariff goes with it; how a household subscribes to a second market; what a decision
+  sees before the next day's prices are published.
+- **Done when:** see the stage table in `00-overview.md`.
+- **Start with:** "Plan stage 4c from its brief in `docs/context/01-architecture.md`."
+
 ### Stage 5 · Strategies and forecasts
 
 - **Read first:** this doc, `12-domain-model.md` (price signal and its gaps), `11-experiments.md`, the brief
@@ -433,8 +470,17 @@ as it was handed over:
   - `make exp NAME=<id>` runs `experiments/configs/<id>.yaml` on a fresh stack and writes the Parquet export, the
     timing metrics and the exactly-once check (`11-experiments.md`); a strategy is a config field;
   - synthetic runs use the proxy RCEm table (`ems.experiments.rcem`); history replays are paced by emission time
-    (`ems-gen replay --speed`), but the runner does not publish history yet;
+    (`ems-gen replay --speed`), but the runner does not publish history yet (stage 4c);
   - the live strategy is still fixed for a run (the Selector is stage 6).
+- **Decided 2026-12-22:** the strategy set is closed: NoBattery, SelfConsumption, a price rule, MPC with a forecast,
+  and the offline oracle as the upper bound; ML is optional. The price rule also covers zone tariffs, where the
+  choice is when to charge. The wear model is settled first, because it enters the MPC objective.
+- **The Evaluator moves here from stage 6 (2026-12-22):** the shadow strategies already keep their own ledgers, but
+  nothing compares them while the system runs. Decide its KPIs, their window, and how a strategy added late is
+  compared (ADR 0021: it starts on a fresh battery at the initial SoC).
+- **RQ2 needs a controlled forecast error:** the real forecasts have one error level each. Decide how it is varied
+  (for example scaled between the observed truth and the forecast) so that the error axis stays comparable
+  across tariffs.
 - **Open from stage 3:** a site without PV (PL-LOC-000002 in the 10-household catalog) is not a prosumer under
   the RES act (art. 2 pkt 27a); with NoBattery and SelfConsumption it never exports. Decide how its export is
   valued before a strategy can export from its battery.
@@ -462,8 +508,13 @@ as it was handed over:
 ### Stage 6 · Adaptive Selector
 
 - **Read first:** this doc, the brief §3 (RQ3) and §5 (Evaluator, Selector), the stage 5 results.
-- **Already decided:** `Ems` owns the live strategy in force; the Selector will own the choice.
-- **This stage decides:** the Evaluator and Selector actors, the switching rule and its hysteresis, the step
+- **Already decided:** `Ems` owns the live strategy in force; the Selector will own the choice. The best fixed
+  strategy is chosen on a different period than the one on which it is compared with the Selector, and the switching
+  cost is counted. If time runs short, this stage gets smaller but stays.
+- **The core problem:** a shadow strategy's result answers "what if it had been in charge from the start". The Selector
+  needs "what if it takes over now, from the real SoC". The two differ whenever the virtual and the real SoC differ, so
+  the ranking must account for the SoC at the switch.
+- **This stage decides:** the Selector actor (the Evaluator is built in stage 5), the switching rule and its hysteresis, the step
   from which a selection takes effect, and how `Ems` reaches a strategy added at run time (a redeploy of `Ems`,
   or a stateless service call that reads no state).
 - **Docs it writes:** `03-subsystem-strategies-and-evaluation.md` (Evaluator, Selector), the ownership table

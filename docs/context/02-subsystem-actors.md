@@ -17,8 +17,8 @@ parameters ADR 0019.
   the ingress `/restate/health` both answer 200.
 - The SDK service is `ems.actors.app`, served by hypercorn on `127.0.0.1:9080` (`make dev`, with `--reload`).
   The Restate container reaches it as `host.docker.internal:9080` (checked on Docker Desktop 29.7.2 with the
-  service bound to 127.0.0.1 only; `extra_hosts: host-gateway` covers Linux engines). Restate talks HTTP/2
-  bidirectional streaming to it and negotiates service protocol 5–7 with `restate-sdk` 1.5.2.
+  service bound to 127.0.0.1 only; `extra_hosts: host-gateway` gives the name on Linux engines, where a
+  loopback-only bind is probably not reachable: stage 4b). Restate talks HTTP/2 bidirectional streaming to it and negotiates service protocol 5–7 with `restate-sdk` 1.5.2.
 - Default invocation retry policy of the server, as Restate reports it for every service: 500 ms initial
   interval, factor 2, at most 1 min between attempts, 70 attempts, then **pause** (a paused invocation waits for
   a manual resume, risk A7).

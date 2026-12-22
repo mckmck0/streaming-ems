@@ -6,12 +6,24 @@
 Polish market, 15-minute intervals) built on durable stateful actors (Restate Virtual Objects, Python SDK). The
 same stream of measurements and prices feeds N battery strategies, each on its own virtual battery, so they can
 be compared counterfactually; one live strategy drives the real battery and a Selector actor picks it.
-Exactly-once settlement under failures; hundreds of households. Research framing and RQ1–RQ3: brief §3.
+Exactly-once settlement under failures; hundreds of households.
+
+**Research questions** (working version, 2026-12-22; replaces the draft in brief §3). RQ1 is the main axis of the
+thesis. RQ3 is in scope; if time runs short, its depth shrinks before anything in RQ1 or RQ2 does.
+- **RQ1a:** Do state and settlement stay equal to the offline reference under failures and strategy changes at run
+  time, and how long does recovery take?
+- **RQ1b:** How do throughput and decision latency depend on the number of households and strategies, and which
+  component sets the limit?
+- **RQ2:** How much of the MPC's advantage over simple rules remains as the forecast error grows, and how does that
+  depend on the tariff?
+- **RQ3:** Does condition-aware strategy selection cost less than the best fixed strategy, switching cost included?
+  A negative answer is a valid result.
 
 **Scope layers** (brief §3): the core (many strategies on one stream, closed feedback loop, entity decomposition
-with durable timers, fleet scale), one research contribution (OPEN: which strategies), and zero or one extra.
+with durable timers, fleet scale), one research contribution (the closed strategy set of RQ2, below), and zero or
+one extra.
 
-### Status of every piece (2026-11-30)
+### Status of every piece (2026-12-22)
 
 | Piece | Status |
 |---|---|
@@ -31,7 +43,9 @@ with durable timers, fleet scale), one research contribution (OPEN: which strate
 | Restate environment and Kafka into a Virtual Object: Restate 1.8.1-hotfix.2, the Kafka ingress integration, `make register`/`dev`, e2e and fault tiers, coverage, CI, a probe object, the spike reproduced (stage 2, spec 010) | Built |
 | Actor skeleton: the assembler, Household, Tariff, Weather, NoBattery, SelfConsumption, Ems, Battery, Meter; corrections of late readings; run configuration (stage 3, spec 011) | Built |
 | Clocks and systems experiments: the live deadline clock, strategy changes at run time, the experiment runner (`make exp`), the timing log and the export; laptop validation runs (stage 4, spec 012) | Built |
-| Strategies and forecasts, Selector (stages 5–6) | Not built; briefs in `01-architecture.md` |
+| Real-data window April–November 2026 | Fetch started 2026-12-22, not yet checked for completeness (risk L1) |
+| Systems evaluation, dynamic tariff, strategies and forecasts, Selector | Not built; order below, briefs in `01-architecture.md` |
+| Thesis text | Not started; chapter plan in `docs/thesis/outline.md` |
 | `frontend/` | Reserved, out of scope |
 
 ### Decisions so far (not yet in an ADR)
@@ -158,6 +172,28 @@ with durable timers, fleet scale), one research contribution (OPEN: which strate
     `ems-gen replay --speed` paces history recordings. The runs of this stage are laptop validation runs; the
     thesis evidence comes later at growing scale.
 
+- 2026-12-22 (docs only): scope of the evaluation and of the thesis.
+  - The research questions above. Strategy set of RQ2: NoBattery, SelfConsumption, a price rule, MPC with a forecast,
+    and the offline oracle as the upper bound. An ML strategy is optional. The bill is the primary metric;
+    self-consumption and the number of cycles are secondary.
+  - The dynamic (day-ahead) tariff comes back (it was dropped by spec 009) and is built before the strategies. G11
+    and G12 stay as points of comparison: under G11, storing the surplus usually beats selling it, so strategies
+    close to self-consumption are an expected result; under zone tariffs the charging time is a real choice.
+  - The evaluation reports a curve up to saturation instead of a fixed fleet size, on one Linux machine without
+    Docker Desktop; no comparison of machines or clusters (protocol in `11-experiments.md`). This closes the
+    question of spec 012 on where the evaluation runs, in favour of spec 006's Compose.
+  - The thesis is written in Polish and submitted in July 2027.
+  - The focus of the design is the shadow-strategy mechanism: many strategies on one stream, each on its own virtual
+    battery, added, removed and compared while the system runs, without touching the real battery. The thesis states
+    what in it is specific to energy and when the pattern carries over (`docs/thesis/outline.md`). No generic framework
+    is built: one domain is enough to show it.
+  - RQ1 is set against classic stream processing (Flink, Spark) by a conceptual comparison in chapter 2, without a
+    second implementation: its time would come from RQ3, which stays. The thesis may therefore conclude that the
+    approach fits the problem and within which limits, not that it is faster or better.
+  - Hosts: the author's old PC (i7-6700, 4 cores and 8 threads, 16 GB, Ubuntu) for stage 4b; one cloud VM with 16
+    vCPUs, rented by the hour, for the final measurements, if the subscription's quota allows it. No cluster. Reasons
+    in `11-experiments.md`.
+
 ### Repo map (current and planned)
 
 ```
@@ -194,7 +230,7 @@ templates/                   bootstrap templates; frontend/ reserved
 | 8 | **008 Historical backfill on real data** | Fetch once, build offline, replay: PSE RCE, archived ICON-D2/DMI runs (Single Runs API), satellite and ERA5 truth behind the spec 007 seam; per-model forecast availability; replay preflight and `--background`; forecast-error candidate. Window 2026-04-02 … 06-30 (spring, no winter) |
 | 9 | **009 Domain core** | 2026 purchase tariffs (four DSOs, G11/G12/G12w) and zone calendar, hourly net-billing ledger and monthly bill with the deposit, RCE/RCEm by cohort, price signal, actions and `Policy` with NoBattery and SelfConsumption, offline reference bit-identical to an incremental stepper |
 
-Stages from here (2026-11-14). Each gets the next free spec number when it starts and is planned in its own
+Stages (2026-11-14, extended 2026-12-22). Each gets the next free spec number when it starts and is planned in its own
 conversation from its brief in `01-architecture.md`.
 
 | Stage | Scope | Done when |
@@ -203,8 +239,42 @@ conversation from its brief in `01-architecture.md`.
 | 2 Restate environment and Kafka into a Virtual Object (spec 010; done 2026-11-15) | Restate 1.8.1-hotfix.2 and the Kafka ingress integration in compose (one container per target handler), `make register` and `make dev`, the e2e and fault tiers, a probe object fed from the four topics, spike experiments A–C (the spike sits untracked at `restate-ems-spike/`; the stage moves it to `reference/restate-ems-spike/`). Merges the former "Kafka ingestion" and "Dev environment" rows | The stack is healthy and registration is idempotent. The probe sees each key's records in partition order, with none lost or doubled after `kill -9` of the server, the SDK service or an ingress container. The skew between topics during a backfill is recorded for the thesis. Spike A and C show 0 mismatches and B 0 duplicates. V1–V4 and V7–V11 of 01 are resolved with value, source and date |
 | 3 Actor skeleton (spec 011; done 2026-11-21) | The pure assembler (watermarks, join, dedup, late rule) with property tests, one mapping from events to `QuarterIn` shared with the offline reference, the actors of 01 with NoBattery and SelfConsumption | 10 households × 1 day through Kafka give strategy and `Meter` state equal to the offline side with `==`, also with the topics arriving in different orders, with `--faults` at the default `L`, and with `--faults` at an `L` below the generator's `late_max` (the run that produces corrections and drops). The parity check holds. Unmanaged sites keep O(1) state |
 | 4 Clocks and systems experiments (spec 012; done 2026-11-25) | The live wall-clock deadline timer; adding and removing a strategy from a data time `t`; `kill -9` runs; scaling households × strategies at paced speeds; the export CLI and run manifest | Results stay identical under failures. Recovery latency by phase, sustained speed, events per second and decision latency are reported (P16), here from laptop validation runs |
-| 5 Strategies and forecasts | Price rules, MPC with the offline oracle, forecasts with a persistence baseline | Per-strategy results against the reference |
+| 4a Real-data window (no spec: existing command) | Fetch the raw data of 2026-04-02 … 12-04 once: command in "Next steps" | `manifest.json` says `complete: true` and the build succeeds; the window runs past November by more than `2L`, so November can close (risk A8) |
+| 4b Systems evaluation, preparation | Configurable fault rates, several SDK processes, the strategy axis up to 8, a Linux host, the cause of the 10.6 s release lag, what one more shadow strategy costs the live one, a report command with tables and SVG figures | The live run with faults is repeated in daylight with estimates and late readings in it; the limiting component is named from measurements |
+| 4c Dynamic tariff | Day-ahead prices (`csdac-pln`) in history recordings, one more tariff kind, history published by the runner | The reference and the actors settle a household on the dynamic tariff over the real-data window with `==` |
+| 5 Strategies and forecasts | The battery wear model, a price rule, the Evaluator (online comparison of the shadow strategies), forecasts with a persistence baseline, MPC, the offline oracle | Per-strategy results against the reference (RQ2) |
 | 6 Adaptive Selector | Selector against the best fixed strategy (RQ3) | RQ3 results |
+| 7 Final measurements | The evaluation protocol of `11-experiments.md`, at least 5 repetitions per configuration | RQ1–RQ3 answered from recorded results |
+
+### Next steps (2026-12-22)
+
+In this order; the writing track runs beside the build track.
+
+Build:
+1. **4a, now.** `make history NAME=apr-nov-2026 START=2026-04-02 END=2026-12-05`. About 4,000 weighted Open-Meteo
+   calls (limit 9,000 per fetch) and about 3 hours at the 2–3 s per request seen on 2026-12-22; an interrupted
+   fetch resumes. One continuous window, because `history build` cannot join two recordings and the deposit runs across
+   months. `spring-2026` stays as it is. The day-ahead prices are added by 4c: PSE still serves them back to April
+   (probed 2026-12-22).
+2. **4b**, starting with two small parts: the live run with raised fault rates, and the cause of the 10.6 s lag
+   (risk K16). Then several SDK processes, the strategy axis and the Linux host.
+3. **4c**, before any strategy is tuned, because the tariff decides which strategies differ.
+4. **Decide the battery wear model** (OPEN in `12-domain-model.md`): it enters the MPC objective.
+5. **5**, in the order price rule, Evaluator, persistence forecast, oracle, MPC. Then **6**, then **7**.
+
+Targets, counted back from the submission in July 2027 (a plan, not an estimate; the faculty's own dates for
+submission and the plagiarism check: VERIFY with the dean's office):
+
+| By the end of | Build | Writing |
+|---|---|---|
+| January | 4a, 4b | chapter 2 |
+| February | 4c, wear model, price rule, Evaluator | chapter 4 |
+| March | forecast, oracle, MPC | chapter 3 |
+| April | 6; then the code is frozen | chapter 6 sketch, chapter 5 |
+| May | 7 | chapter 7 |
+| June | fixes and reruns only | chapters 1 and 8, revision |
+
+Writing (`docs/thesis/outline.md`): chapter 2 first, then 4, then 3; sketch chapter 6 before stage 7.
 
 ### Optional
 
@@ -213,6 +283,9 @@ Started only when every mandatory piece above is implemented, tested, validated 
 | Spec | Scope |
 |---|---|
 | Helm deployment | Umbrella chart on kind (multi-node Restate); one Kafka broker |
+| ML strategy | A learned strategy beside the closed set of RQ2 |
+| Experiment console | A small API and UI over `make exp`: pick a config and a date window, start a run, view and export its figures (SVG). The figures themselves come from the report command of stage 4b, so the thesis does not depend on the console |
+| Dashboards | One household's view; an administrator's view of many locations. `frontend/` stays reserved until one of these starts |
 | LLM-based strategy | CLM-8B (needs a GPU), compared against the mandatory strategies |
 | Restate elasticity experiment | Add a Restate node during a run, then remove one: report the pause by phase for the partitions that move, and check that state still equals the offline twin. The counterpart of the state-migration experiments of Styx (§9.5, `README.md` references); Restate moves whole partitions and never re-keys (Restate facts in `01-architecture.md`). Only if the evaluation runs on a multi-node Restate anyway (OPEN below); the cluster is provisioned for its largest size, with snapshotting on |
 
@@ -222,12 +295,8 @@ Started only when every mandatory piece above is implemented, tested, validated 
 
 ## Open questions
 
-- OPEN (brief §13): research-contribution strategies, thesis language, battery wear model. (The CI platform
-  was settled by spec 010: GitHub Actions.)
-- OPEN (spec 012): where the evaluation runs. Spec 006 put scale experiments on Docker Compose; the evaluation is
-  now planned in a cluster at growing scale. Decide before the evaluation, with the runner's compose-specific
-  operations (`ems.experiments.ops.StackOps`) replaced by a cluster backend if needed. A multi-node Restate fixes
-  its partition count when it is provisioned (Restate facts in `01-architecture.md`), so size it for the largest
-  cluster of the evaluation.
+- OPEN (brief §13): the battery wear model (before the MPC, stage 5).
+- OPEN: 1 against 3 Restate nodes at the same load, only if stage 4b shows that Restate is the limit. A multi-node
+  Restate fixes its partition count when it is provisioned (Restate facts in `01-architecture.md`).
 - OPEN only for the optional specs: GPU availability (LLM strategy); single-node Kafka on Kubernetes (Strimzi vs
   Redpanda) and Restate Operator vs plain Deployments (Helm).
