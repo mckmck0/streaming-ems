@@ -250,6 +250,16 @@ models. No real meter data is used.
   and ERA5 run above pvlib's Ineichen clear-sky on clear days, L9). Satellite zeros at low sun: 0.002 % of clear-sky
   irradiation. Complete local delivery days 2026-04-03 … 06-30. Replayed into `sim` topics with `--background` (18
   synthetic sites): 308,239 events in 64 s, `validate` clean.
+- **The April–November window** (`make history NAME=apr-nov-2026 START=2026-04-02 END=2026-12-05`, fetched
+  2026-12-22; `data/recordings/apr-nov-2026`, not committed): 4,204 expected requests, fetched in 1 h 45 min; 3,943
+  archived runs stored and 9 missing in the archive (the 5 of `spring-2026`, and Radom 2026-09-01T06, 09-01T09,
+  09-07T06, 09-07T12); 11 stored ICON-D2 runs give no event (the 7 of `spring-2026`, and Poznań 2026-07-08T06,
+  07-28T06, 09-06T03, 09-19T03), so 3,932 forecast events. Longest time between two usable runs: 18 h (Poznań,
+  2026-06-10T12 → 06-11T06), otherwise at most 9 h. 248 price days, none flagged or incomplete, the 25-hour day
+  2026-10-25 with 100 quarter-hours; 47,424 production and 47,424 consumption events, no gap at either site;
+  99,028 events in all, 301 MB, built in 17.5 s, `events.jsonl` SHA-256 `bd9c822c8aa7…`. Daylight quarters filled
+  from ERA5: 1.27 % at both sites; Erbs split: 0.01 %, 0.02 %; synthetic: 0. Complete local delivery days 2026-04-03
+  … 12-04. ERA5 of this window is still preliminary (`era5t`). Not replayed yet.
 - **Forecast availability** (`src/ems/contracts/availability.py`): Open-Meteo's `last_run_availability_time` minus
   the run time, measured 2026-10-20 … 11-13 on `api.open-meteo.com`: ICON-D2 85.2–106.7 min (6 runs; the 12 UTC
   run of 2026-11-13 took 106.7), DMI HARMONIE 168.9–170.4 min (3 runs); plus Open-Meteo's recommended 10-minute

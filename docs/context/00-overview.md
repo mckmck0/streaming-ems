@@ -37,7 +37,7 @@ one extra.
 | Generator narrowed to PV prosumers, contract v1 frozen (spec 005) | Built |
 | Simplified scope: one Kafka broker, optional Helm and LLM strategy, results from Restate state (spec 006) | Built |
 | Realistic generator statistics: run-consistent forecast errors, persistent peaky base load, hybrid truth (spec 007) | Built |
-| Historical backfill on real data: fetch once, build offline, replay; window 2026-04-02 … 06-30 fetched (spec 008) | Built |
+| Historical backfill on real data: fetch once, build offline, replay; windows 2026-04-02 … 06-30 (spec 008) and 2026-04-02 … 12-04 (stage 4a) fetched | Built |
 | Domain core: 2026 tariffs of four DSOs, hourly net-billing settlement with the deposit, price signal, actions, `Policy`, offline reference and stepper (spec 009) | Built |
 | Time and ordering model, actor skeleton design (stage 1: ADR 0017, `01-architecture.md`) | Built in stage 3 |
 | Restate environment and Kafka into a Virtual Object: Restate 1.8.1-hotfix.2, the Kafka ingress integration, `make register`/`dev`, e2e and fault tiers, coverage, CI, a probe object, the spike reproduced (stage 2, spec 010) | Built |
@@ -239,9 +239,10 @@ conversation from its brief in `01-architecture.md`.
 | 2 Restate environment and Kafka into a Virtual Object (spec 010; done 2026-11-15) | Restate 1.8.1-hotfix.2 and the Kafka ingress integration in compose (one container per target handler), `make register` and `make dev`, the e2e and fault tiers, a probe object fed from the four topics, spike experiments A–C (the spike sits untracked at `restate-ems-spike/`; the stage moves it to `reference/restate-ems-spike/`). Merges the former "Kafka ingestion" and "Dev environment" rows | The stack is healthy and registration is idempotent. The probe sees each key's records in partition order, with none lost or doubled after `kill -9` of the server, the SDK service or an ingress container. The skew between topics during a backfill is recorded for the thesis. Spike A and C show 0 mismatches and B 0 duplicates. V1–V4 and V7–V11 of 01 are resolved with value, source and date |
 | 3 Actor skeleton (spec 011; done 2026-11-21) | The pure assembler (watermarks, join, dedup, late rule) with property tests, one mapping from events to `QuarterIn` shared with the offline reference, the actors of 01 with NoBattery and SelfConsumption | 10 households × 1 day through Kafka give strategy and `Meter` state equal to the offline side with `==`, also with the topics arriving in different orders, with `--faults` at the default `L`, and with `--faults` at an `L` below the generator's `late_max` (the run that produces corrections and drops). The parity check holds. Unmanaged sites keep O(1) state |
 | 4 Clocks and systems experiments (spec 012; done 2026-11-25) | The live wall-clock deadline timer; adding and removing a strategy from a data time `t`; `kill -9` runs; scaling households × strategies at paced speeds; the export CLI and run manifest | Results stay identical under failures. Recovery latency by phase, sustained speed, events per second and decision latency are reported (P16), here from laptop validation runs |
-| 4a Real-data window (no spec: existing command) | Fetch the raw data of 2026-04-02 … 12-04 once: command in "Next steps" | `manifest.json` says `complete: true` and the build succeeds; the window runs past November by more than `2L`, so November can close (risk A8) |
+| 4a Real-data window (no spec: existing command; done 2026-12-22) | Fetch the raw data of 2026-04-02 … 12-04 once; numbers in `13-subsystem-ingest.md` | `manifest.json` says `complete: true` and the build succeeds; the window runs past November by more than `2L`, so November can close (risk A8) |
 | 4b Systems evaluation, preparation | Configurable fault rates, several SDK processes, the strategy axis up to 8, a Linux host, the cause of the 10.6 s release lag, what one more shadow strategy costs the live one, a report command with tables and SVG figures | The live run with faults is repeated in daylight with estimates and late readings in it; the limiting component is named from measurements |
 | 4c Dynamic tariff | Day-ahead prices (`csdac-pln`) in history recordings, one more tariff kind, history published by the runner | The reference and the actors settle a household on the dynamic tariff over the real-data window with `==` |
+| 4d Twelve-month window (a target, not a condition for stage 7) | The 2027 tariffs of the four DSOs and a check of the 2027 settlement rules (a small spec: other years fail fast, risk D9); then one fetch of 2026-04-02 … 2027-04-01 | The recording is complete and built, and a reference run closes every month through March 2027. If it does not work out, the final results use `apr-nov-2026` |
 | 5 Strategies and forecasts | The battery wear model, a price rule, the Evaluator (online comparison of the shadow strategies), forecasts with a persistence baseline, MPC, the offline oracle | Per-strategy results against the reference (RQ2) |
 | 6 Adaptive Selector | Selector against the best fixed strategy (RQ3) | RQ3 results |
 | 7 Final measurements | The evaluation protocol of `11-experiments.md`, at least 5 repetitions per configuration | RQ1–RQ3 answered from recorded results |
@@ -251,16 +252,21 @@ conversation from its brief in `01-architecture.md`.
 In this order; the writing track runs beside the build track.
 
 Build:
-1. **4a, now.** `make history NAME=apr-nov-2026 START=2026-04-02 END=2026-12-05`. About 4,000 weighted Open-Meteo
-   calls (limit 9,000 per fetch) and about 3 hours at the 2–3 s per request seen on 2026-12-22; an interrupted
-   fetch resumes. One continuous window, because `history build` cannot join two recordings and the deposit runs across
-   months. `spring-2026` stays as it is. The day-ahead prices are added by 4c: PSE still serves them back to April
-   (probed 2026-12-22).
-2. **4b**, starting with two small parts: the live run with raised fault rates, and the cause of the 10.6 s lag
+1. **4a, done 2026-12-22.** `data/recordings/apr-nov-2026` is complete and built (`13-subsystem-ingest.md`). One
+   continuous window, because `history build` cannot join two recordings and the deposit runs across months.
+   `spring-2026` stays as it is. The day-ahead prices are added by 4c: PSE still serves them back to April (probed
+   2026-12-22).
+2. **4b, next**, starting with two small parts: the live run with raised fault rates, and the cause of the 10.6 s lag
    (risk K16). Then several SDK processes, the strategy axis and the Linux host.
 3. **4c**, before any strategy is tuned, because the tariff decides which strategies differ.
 4. **Decide the battery wear model** (OPEN in `12-domain-model.md`): it enters the MPC objective.
 5. **5**, in the order price rule, Evaluator, persistence forecast, oracle, MPC. Then **6**, then **7**.
+6. **4d, in April 2027**, before the code freeze: `make history NAME=apr-mar-2027 START=2026-04-02 END=2027-04-02`,
+   possible from 2027-04-08 (ERA5 lag). It needs about 5,950 weighted Open-Meteo calls (limit 9,000 per fetch). It
+   gives the final conclusions a full winter and every season. Strategies are built and tuned on `apr-nov-2026`; the
+   months after it then also serve as data no strategy was tuned on. A window cannot start before 2026-04-02, where
+   the archive of forecast runs begins. The risk is that archive (L1): if Open-Meteo announces its end, fetch the
+   longest window possible at once.
 
 Targets, counted back from the submission in July 2027 (a plan, not an estimate; the faculty's own dates for
 submission and the plagiarism check: VERIFY with the dean's office):
@@ -270,7 +276,7 @@ submission and the plagiarism check: VERIFY with the dean's office):
 | January | 4a, 4b | chapter 2 |
 | February | 4c, wear model, price rule, Evaluator | chapter 4 |
 | March | forecast, oracle, MPC | chapter 3 |
-| April | 6; then the code is frozen | chapter 6 sketch, chapter 5 |
+| April | 6, 4d; then the code is frozen | chapter 6 sketch, chapter 5 |
 | May | 7 | chapter 7 |
 | June | fixes and reruns only | chapters 1 and 8, revision |
 

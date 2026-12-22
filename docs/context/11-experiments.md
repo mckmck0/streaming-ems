@@ -87,9 +87,13 @@ missing runs, hash `75fc631fc194…`) are in `13-subsystem-ingest.md`.
   starts and ends at 02:00 local.
 - Forecasts become usable 120 min (ICON-D2) or 195 min (DMI) after issue; the first ones arrive after `start`, so
   the first hours are a warm-up.
-- Limits: spring only (13.5 % negative RCE quarter-hours in April, 8.3 % in May, 4.4 % in June); households stay
-  modelled; background sites use synthetic weather and forecasts uncorrelated with the window's real prices, so they
-  serve scale and systems metrics, not energy results.
+- Longer window for stages 5–7: `data/recordings/apr-nov-2026`, 2026-04-02 … 12-04 at the same two sites (99,028
+  events, hash `bd9c822c8aa7…`, fetched 2026-12-22, not replayed yet). Negative RCE quarter-hours: 5.1 % in July,
+  4.1 % in August, 3.0 % in September, 0.6 % in October, none in November. No full winter;
+  a twelve-month window (to 2027-04-01) is the target for the final measurements (stage 4d in `00-overview.md`).
+- Limits: `spring-2026` is spring only (13.5 % negative RCE quarter-hours in April, 8.3 % in May, 4.4 % in June). In
+  both windows households stay modelled; background sites use synthetic weather and forecasts uncorrelated with the
+  window's real prices, so they serve scale and systems metrics, not energy results.
 
 ### Kafka ingress and the reference spike (spec 010)
 
