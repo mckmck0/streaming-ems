@@ -421,8 +421,22 @@ as it was handed over:
 
 ### Stage 4b · Systems evaluation, preparation
 
-- **Read first:** `11-experiments.md` (evaluation protocol, validation runs), risks H6, K14, K16, G12, A16.
+Comes after stage 6 (decided 2026-12-22), so the strategy axis uses the strategies of stage 5.
+
+- **Read first:** `11-experiments.md` (evaluation protocol, validation runs), risks H6, H7, K14, K16, G12, A16.
 - **Already decided:** the axes, the repetitions and the order of the host comparisons (`11-experiments.md`).
+  Decided on 2026-12-22:
+  - **Order inside the stage:** first bump Restate and `restate-sdk` to their newest releases (1.8.2 and 1.6.0 on that
+    day), then check K16 on the new version by running the old and the new Hypercorn settings, so only the settings
+    differ.
+  - **Several SDK processes:** Hypercorn workers (`workers: N`) behind one address. In production a load balancer would
+    do this: Restate's docs recommend one and give an nginx setup, which needs `grpc_pass` because `proxy_pass` falls
+    back to HTTP/1.1 (<https://docs.restate.dev/services/deploy/standalone>). It is not built, only described.
+  - **Slow and failing shadow strategies:** both are measured, first in the process shared with the live strategy, then
+    with the shadow strategies in a process of their own (a second deployment).
+  - **Live run:** 4 h in daylight, from about 09:00 Polish time, with raised fault rates. A new forecast comes every 3 h
+    and readings come up to 2 h late, so a shorter window can miss both.
+  - **Report:** labels in Polish and English; figure format and style in `11-experiments.md`.
 - **Found while planning (2026-12-22):**
   - `data.generator_config` of an experiment config reaches the catalog, the parameters and the manifest, but not the
     publisher (H6), so raised fault rates in a config would have no effect today.
@@ -436,9 +450,20 @@ as it was handed over:
     fail there. Not tried yet; make the bind address a setting and keep it off public interfaces.
   - The host sampler keeps only the CPU peak of the SDK process, and the peak reaches about one core even at speed 24.
     A saturation claim needs the series over the run.
-  - Measuring a slow or failing shadow strategy needs a test policy that is slow or raises; none exists.
-- **This stage decides:** how a run sets its number of SDK processes; what fills the strategy axis; the format of the
-  report command.
+  - Measuring a slow or failing shadow strategy needs a test policy that is slow or raises; none exists. Injecting the
+    fault in the SDK service instead of the policy would leave the offline twin unchanged, so the check with `==` still
+    holds once a failing strategy has recovered.
+  - Restate opens another HTTP/2 connection only when fewer than about 30 % of the streams on the open ones are free,
+    and each connection stays with one Hypercorn worker. At our load one worker could therefore get all the work. Cap
+    the streams per connection (`RESTATE_WORKER__INVOKER__HTTP2_STREAMS_PER_CONNECTION_LIMIT`, default 128) and check
+    each worker's share of the invocations. Read in the 1.8.1-hotfix.2 source, not tried.
+  - The host sampler reads `ps -o %cpu`. On Linux that is the average since the process started, not the current load,
+    so the series must come from differences in CPU time (H7).
+  - A run does not keep the logs of the Restate and ingress containers, so a failed connection attempt leaves no trace.
+  - On an Ubuntu host the firewall may also block traffic from the containers to the SDK service. Not tried.
+  - The author's PC was not ready on 2026-12-22.
+- **This stage decides:** what fills the strategy axis beyond the online strategies of stage 5 (for example variants of
+  the price rule); the stream cap; how a run names the actors a process serves.
 - **Done when:** see the stage table in `00-overview.md`.
 - **Start with:** "Plan stage 4b from its brief in `docs/context/01-architecture.md`."
 
@@ -472,6 +497,9 @@ as it was handed over:
   - synthetic runs use the proxy RCEm table (`ems.experiments.rcem`); history replays are paced by emission time
     (`ems-gen replay --speed`), but the runner does not publish history yet (stage 4c);
   - the live strategy is still fixed for a run (the Selector is stage 6).
+- **Stage 4b comes after stage 6 (2026-12-22), so until then:** a config that sets `data.generator_config` needs risk H6
+  fixed first; all strategies share one Python process, so a policy that computes for long delays the live strategy too;
+  figures follow the style in `11-experiments.md`.
 - **Decided 2026-12-22:** the strategy set is closed: NoBattery, SelfConsumption, a price rule, MPC with a forecast,
   and the offline oracle as the upper bound; ML is optional. The price rule also covers zone tariffs, where the
   choice is when to charge. The wear model is settled first, because it enters the MPC objective.

@@ -275,13 +275,28 @@ does not scale with the load. Read again from `lags.parquet` and `timings.jsonl`
   9 cases handlers of other keys kept committing in between. In the other two (speed 24 and 48) no handler committed;
   steps are 37.5 and 18.75 s apart there, so probably nothing was due.
 
-The near-constant length suggests a timeout or a retry interval between the Kafka ingress, Restate and the SDK
-service. That is a hypothesis; the cause is still open (risk K16).
+**Probable cause (2026-12-22, risk K16):** the SDK service runs on Hypercorn's defaults, which close a connection after
+5 s idle or 1,000 requests. Restate then opens a new one; an attempt that hangs is given up after 10 s (`connect-timeout`)
+and the calls waiting on it are retried after 500 ms.
+- For it: the length fits (10 s + 0.5 s); at speeds 24 to 96 no lag of that sweep lies between 4 s and 9 s; the late
+  households are spread over all Kafka partitions and many Restate partitions, so they share neither; at speed 192 the
+  530 retries cluster at 0.5 s (322) and 5.5 s (133), which fits the 5 s idle limit plus the retry.
+- A probe by hand, not a recorded result: of 3,000 requests over one connection 62 and 89 failed with the defaults, none
+  with the settings from Restate's docs.
+- Not shown: the hanging connection itself. 5,834 new connections from a container to the host in 45 s were all fast. At
+  these speeds almost every step follows an idle gap above 5 s, so the gap alone proves nothing, and 6 of 23 late groups
+  did not follow one.
+- To confirm (stage 4b): the same run with the old and the new settings, keeping Restate's log.
 
 ## What to build
 
 - Built: the experiment runner, export, manifest and metrics (spec 012). Next: the energy experiments of stage 5
   and the evaluation at scale.
+- Figures (decided 2026-12-22): matplotlib with seaborn, saved as PDF for the LaTeX thesis
+  (`savefig(..., bbox_inches="tight")`), labels in Polish and English. They must stay readable in greyscale: line styles
+  (`--`, `:`, `-.`) and markers (`o`, `s`, `^`) tell the series apart, not colour alone. OPEN: the style, either
+  `sns.set_theme(style="whitegrid", context="paper")` or SciencePlots (`science`, `ieee`). The first spec that draws a
+  figure decides and pins the packages.
 - Stage 3 delivered the first bit-exact comparison of actor state through Kafka (above); stage 2 compared the
   ingress log only.
 
@@ -292,7 +307,7 @@ service. That is a hypothesis; the cause is still open (risk K16).
 ## Open questions
 
 - Closed (2026-12-22): the strategy set of RQ2 (`00-overview.md`). ML and LLM strategies are optional.
-- OPEN: the cause of the 10.6 s release lag (risk K16) and the component that limits the scale (stage 4b).
+- OPEN (stage 4b): confirming the cause of the 10.6 s release lag (risk K16), and the component that limits the scale.
 - Closed (spec 012, ADR 0022): the export reads state through SQL on the admin API's `state` table; no per-step
   data stay in object state, per-step series come from the offline fold once it equals the actors' state; the
   systems metrics come from the timing log and the runner's samples.

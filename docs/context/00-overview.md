@@ -194,6 +194,11 @@ one extra.
     vCPUs, rented by the hour, for the final measurements, if the subscription's quota allows it. No cluster. Reasons
     in `11-experiments.md`.
 
+- 2026-12-22 (docs only, while planning stage 4b): stages 5 and 6 come before 4b.
+  - 4b measures how the system scales with strategies, so it waits for the real ones. The cost: every run until then
+    keeps the connection fault of risk K16, and problems on Linux or with several processes show up late.
+  - The decisions already taken for 4b and what was found are in its brief (`01-architecture.md`).
+
 ### Repo map (current and planned)
 
 ```
@@ -240,11 +245,11 @@ conversation from its brief in `01-architecture.md`.
 | 3 Actor skeleton (spec 011; done 2026-11-21) | The pure assembler (watermarks, join, dedup, late rule) with property tests, one mapping from events to `QuarterIn` shared with the offline reference, the actors of 01 with NoBattery and SelfConsumption | 10 households × 1 day through Kafka give strategy and `Meter` state equal to the offline side with `==`, also with the topics arriving in different orders, with `--faults` at the default `L`, and with `--faults` at an `L` below the generator's `late_max` (the run that produces corrections and drops). The parity check holds. Unmanaged sites keep O(1) state |
 | 4 Clocks and systems experiments (spec 012; done 2026-11-25) | The live wall-clock deadline timer; adding and removing a strategy from a data time `t`; `kill -9` runs; scaling households × strategies at paced speeds; the export CLI and run manifest | Results stay identical under failures. Recovery latency by phase, sustained speed, events per second and decision latency are reported (P16), here from laptop validation runs |
 | 4a Real-data window (no spec: existing command; done 2026-12-22) | Fetch the raw data of 2026-04-02 … 12-04 once; numbers in `13-subsystem-ingest.md` | `manifest.json` says `complete: true` and the build succeeds; the window runs past November by more than `2L`, so November can close (risk A8) |
-| 4b Systems evaluation, preparation | Configurable fault rates, several SDK processes, the strategy axis up to 8, a Linux host, the cause of the 10.6 s release lag, what one more shadow strategy costs the live one, a report command with tables and SVG figures | The live run with faults is repeated in daylight with estimates and late readings in it; the limiting component is named from measurements |
 | 4c Dynamic tariff | Day-ahead prices (`csdac-pln`) in history recordings, one more tariff kind, history published by the runner | The reference and the actors settle a household on the dynamic tariff over the real-data window with `==` |
 | 4d Twelve-month window (a target, not a condition for stage 7) | The 2027 tariffs of the four DSOs and a check of the 2027 settlement rules (a small spec: other years fail fast, risk D9); then one fetch of 2026-04-02 … 2027-04-01 | The recording is complete and built, and a reference run closes every month through March 2027. If it does not work out, the final results use `apr-nov-2026` |
 | 5 Strategies and forecasts | The battery wear model, a price rule, the Evaluator (online comparison of the shadow strategies), forecasts with a persistence baseline, MPC, the offline oracle | Per-strategy results against the reference (RQ2) |
 | 6 Adaptive Selector | Selector against the best fixed strategy (RQ3) | RQ3 results |
+| 4b Systems evaluation, preparation (after stage 6, decided 2026-12-22) | The Restate and SDK version bump, Hypercorn's connection settings (K16), configurable fault rates (H6), several SDK processes, a Linux host, the strategy axis up to 8, what one more shadow strategy costs the live one, slow and failing shadow strategies, a report command with tables and figures | The live run with faults is repeated in daylight with estimates and late readings in it; the limiting component is named from measurements |
 | 7 Final measurements | The evaluation protocol of `11-experiments.md`, at least 5 repetitions per configuration | RQ1–RQ3 answered from recorded results |
 
 ### Next steps (2026-12-22)
@@ -256,11 +261,10 @@ Build:
    continuous window, because `history build` cannot join two recordings and the deposit runs across months.
    `spring-2026` stays as it is. The day-ahead prices are added by 4c: PSE still serves them back to April (probed
    2026-12-22).
-2. **4b, next**, starting with two small parts: the live run with raised fault rates, and the cause of the 10.6 s lag
-   (risk K16). Then several SDK processes, the strategy axis and the Linux host.
-3. **4c**, before any strategy is tuned, because the tariff decides which strategies differ.
-4. **Decide the battery wear model** (OPEN in `12-domain-model.md`): it enters the MPC objective.
-5. **5**, in the order price rule, Evaluator, persistence forecast, oracle, MPC. Then **6**, then **7**.
+2. **4c, next**, before any strategy is tuned, because the tariff decides which strategies differ.
+3. **Decide the battery wear model** (OPEN in `12-domain-model.md`): it enters the MPC objective.
+4. **5**, in the order price rule, Evaluator, persistence forecast, oracle, MPC. Then **6**.
+5. **4b**, once the strategies exist (decided 2026-12-22). It must finish before the code freeze. Then **7**.
 6. **4d, in April 2027**, before the code freeze: `make history NAME=apr-mar-2027 START=2026-04-02 END=2027-04-02`,
    possible from 2027-04-08 (ERA5 lag). It needs about 5,950 weighted Open-Meteo calls (limit 9,000 per fetch). It
    gives the final conclusions a full winter and every season. Strategies are built and tuned on `apr-nov-2026`; the
@@ -273,10 +277,10 @@ submission and the plagiarism check: VERIFY with the dean's office):
 
 | By the end of | Build | Writing |
 |---|---|---|
-| January | 4a, 4b | chapter 2 |
-| February | 4c, wear model, price rule, Evaluator | chapter 4 |
-| March | forecast, oracle, MPC | chapter 3 |
-| April | 6, 4d; then the code is frozen | chapter 6 sketch, chapter 5 |
+| January | 4a, 4c, wear model | chapter 2 |
+| February | price rule, Evaluator, forecast | chapter 4 |
+| March | oracle, MPC, 6 | chapter 3 |
+| April | 4b, 4d; then the code is frozen | chapter 6 sketch, chapter 5 |
 | May | 7 | chapter 7 |
 | June | fixes and reruns only | chapters 1 and 8, revision |
 
